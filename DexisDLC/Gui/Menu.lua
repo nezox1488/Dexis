@@ -7,6 +7,7 @@ local Renderer = loadstring(game:HttpGet("https://raw.githubusercontent.com/nezo
 local Helpers = loadstring(game:HttpGet("https://raw.githubusercontent.com/nezox1488/Dexis/main/DexisDLC/Utils/Helpers.lua"))()
 local Aimbot = loadstring(game:HttpGet("https://raw.githubusercontent.com/nezox1488/Dexis/main/DexisDLC/Modules/Aimbot.lua"))()
 local ESP = loadstring(game:HttpGet("https://raw.githubusercontent.com/nezox1488/Dexis/main/DexisDLC/Modules/ESP.lua"))()
+local TriggerBot = loadstring(game:HttpGet("https://raw.githubusercontent.com/nezox1488/Dexis/main/DexisDLC/Modules/TriggerBot.lua"))()
 
 local Menu = {}
 local IsMenuOpen = false
@@ -25,7 +26,7 @@ ScreenGui.IgnoreGuiInset = true
 ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
 
 local MainFrame = Instance.new("Frame")
-MainFrame.Size = UDim2.new(0, 1000, 0, 600)
+MainFrame.Size = UDim2.new(0, 950, 0, 600)
 MainFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
 MainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
 MainFrame.BackgroundTransparency = 1
@@ -33,24 +34,28 @@ MainFrame.Visible = false
 MainFrame.Parent = ScreenGui
 
 local Columns = {
-    { Name = "Combat", Features = {"Aimbot"} },
+    { Name = "Combat", Features = {"Aimbot", "TriggerBot"} },
     { Name = "Visuals", Features = {"ESP"} },
     { Name = "Misc", Features = {"Unload"} }
 }
 
 local ColumnFrames = {}
 local ActiveExpandedFeature = nil
+local BindListeners = {}
 
-local function CreateToggle(parent, label, currentValue, callback)
+local function CreateCheckbox(parent, label, currentValue, callback)
     local frame = Instance.new("Frame", parent)
-    frame.Size = UDim2.new(1, 0, 0, 28)
+    frame.Size = UDim2.new(1, -10, 0, 26)
     frame.BackgroundColor3 = ROW_COLOR
     frame.BackgroundTransparency = 0.5
     Renderer.Corner(frame, 4)
+    
+    local pad = Instance.new("UIPadding", frame)
+    pad.PaddingLeft = UDim.new(0, 6)
 
     local text = Instance.new("TextLabel", frame)
-    text.Size = UDim2.new(1, -40, 1, 0)
-    text.Position = UDim2.new(0, 8, 0, 0)
+    text.Size = UDim2.new(1, -35, 1, 0)
+    text.Position = UDim2.new(0, 0, 0, 0)
     text.BackgroundTransparency = 1
     text.Text = label
     text.TextColor3 = Color3.fromRGB(200, 200, 210)
@@ -59,10 +64,20 @@ local function CreateToggle(parent, label, currentValue, callback)
     text.TextXAlignment = Enum.TextXAlignment.Left
 
     local box = Instance.new("Frame", frame)
-    box.Size = UDim2.new(0, 14, 0, 14)
-    box.Position = UDim2.new(1, -22, 0.5, -7)
-    box.BackgroundColor3 = currentValue and ACCENT_COLOR or Color3.fromRGB(60, 60, 70)
-    Renderer.Corner(box, 3)
+    box.Size = UDim2.new(0, 16, 0, 16)
+    box.Position = UDim2.new(1, -22, 0.5, -8)
+    box.BackgroundColor3 = currentValue and ACCENT_COLOR or Color3.fromRGB(50, 50, 60)
+    box.BorderSizePixel = 0
+    Renderer.Corner(box, 4)
+
+    local check = Instance.new("TextLabel", box)
+    check.Size = UDim2.new(1, 0, 1, 0)
+    check.BackgroundTransparency = 1
+    check.Text = "✓"
+    check.TextColor3 = Color3.fromRGB(255, 255, 255)
+    check.Font = Enum.Font.GothamBold
+    check.TextSize = 12
+    check.Visible = currentValue
 
     local btn = Instance.new("TextButton", frame)
     btn.Size = UDim2.new(1, 0, 1, 0)
@@ -70,14 +85,15 @@ local function CreateToggle(parent, label, currentValue, callback)
     btn.Text = ""
     btn.MouseButton1Click:Connect(function()
         currentValue = not currentValue
-        box.BackgroundColor3 = currentValue and ACCENT_COLOR or Color3.fromRGB(60, 60, 70)
+        box.BackgroundColor3 = currentValue and ACCENT_COLOR or Color3.fromRGB(50, 50, 60)
+        check.Visible = currentValue
         callback(currentValue)
     end)
 end
 
 local function CreateSlider(parent, label, min, max, current, callback)
     local frame = Instance.new("Frame", parent)
-    frame.Size = UDim2.new(1, 0, 0, 38)
+    frame.Size = UDim2.new(1, -10, 0, 35)
     frame.BackgroundTransparency = 1
 
     local text = Instance.new("TextLabel", frame)
@@ -91,7 +107,7 @@ local function CreateSlider(parent, label, min, max, current, callback)
 
     local track = Instance.new("Frame", frame)
     track.Size = UDim2.new(1, 0, 0, 6)
-    track.Position = UDim2.new(0, 0, 0, 22)
+    track.Position = UDim2.new(0, 0, 0, 20)
     track.BackgroundColor3 = Color3.fromRGB(50, 50, 60)
     Renderer.Corner(track, 3)
 
@@ -99,6 +115,15 @@ local function CreateSlider(parent, label, min, max, current, callback)
     fill.Size = UDim2.new((current - min) / (max - min), 0, 1, 0)
     fill.BackgroundColor3 = ACCENT_COLOR
     Renderer.Corner(fill, 3)
+
+    -- Круглый бегунок (как на картинке)
+    local thumb = Instance.new("Frame", track)
+    thumb.Size = UDim2.new(0, 14, 0, 14)
+    thumb.Position = UDim2.new((current - min) / (max - min), -7, 0.5, -7)
+    thumb.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
+    thumb.BorderSizePixel = 0
+    Renderer.Corner(thumb, 7)
+    Renderer.Stroke(thumb, ACCENT_COLOR, 2, 0)
 
     local dragging = false
     track.InputBegan:Connect(function(input) 
@@ -112,6 +137,7 @@ local function CreateSlider(parent, label, min, max, current, callback)
             local rel = math.clamp((input.Position.X - track.AbsolutePosition.X) / track.AbsoluteSize.X, 0, 1)
             local val = math.floor(min + rel * (max - min))
             fill.Size = UDim2.new(rel, 0, 1, 0)
+            thumb.Position = UDim2.new(rel, -7, 0.5, -7)
             text.Text = label .. ": " .. val
             callback(val)
         end
@@ -122,6 +148,7 @@ local function BuildFeature(fc, featureName)
     local container = Instance.new("Frame", fc)
     container.Size = UDim2.new(1, 0, 0, 40)
     container.BackgroundTransparency = 1
+    container.Name = featureName
 
     local btn = Instance.new("TextButton", container)
     btn.Size = UDim2.new(1, 0, 0, 40)
@@ -132,7 +159,7 @@ local function BuildFeature(fc, featureName)
     Renderer.Stroke(btn, BORDER_COLOR, 1, 0.5)
 
     local nameT = Instance.new("TextLabel", btn)
-    nameT.Size = UDim2.new(0.7, 0, 1, 0)
+    nameT.Size = UDim2.new(0.5, 0, 1, 0)
     nameT.Position = UDim2.new(0, 10, 0, 0)
     nameT.BackgroundTransparency = 1
     nameT.Text = featureName
@@ -140,6 +167,24 @@ local function BuildFeature(fc, featureName)
     nameT.Font = Enum.Font.GothamBold
     nameT.TextSize = 13
     nameT.TextXAlignment = Enum.TextXAlignment.Left
+
+    -- Квадратик для бинда
+    local bindBox = Instance.new("TextButton", btn)
+    bindBox.Size = UDim2.new(0, 20, 0, 20)
+    bindBox.Position = UDim2.new(1, -85, 0.5, -10)
+    bindBox.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
+    bindBox.Text = ""
+    bindBox.Visible = false -- По умолчанию скрыт, пока не нажмут колесико
+    Renderer.Corner(bindBox, 4)
+    Renderer.Stroke(bindBox, Color3.fromRGB(80, 80, 90), 1, 0)
+
+    local bindText = Instance.new("TextLabel", bindBox)
+    bindText.Size = UDim2.new(1, 0, 1, 0)
+    bindText.BackgroundTransparency = 1
+    bindText.Text = ""
+    bindText.TextColor3 = Color3.fromRGB(255, 255, 255)
+    bindText.Font = Enum.Font.GothamBold
+    bindText.TextSize = 11
 
     local status = Instance.new("TextLabel", btn)
     status.Size = UDim2.new(0.3, 0, 1, 0)
@@ -178,7 +223,7 @@ local function BuildFeature(fc, featureName)
 
     btn.MouseButton1Click:Connect(function()
         if featureName == "Unload" then Menu.Unload() return end
-        local module = featureName == "Aimbot" and Aimbot or (featureName == "ESP" and ESP or nil)
+        local module = featureName == "Aimbot" and Aimbot or (featureName == "ESP" and ESP or (featureName == "TriggerBot" and TriggerBot or nil))
         if module then
             module.Enabled = not module.Enabled
             status.Text = module.Enabled and "On" or "Off"
@@ -188,6 +233,7 @@ local function BuildFeature(fc, featureName)
         end
     end)
 
+    -- Открытие настроек по ПКМ
     btn.MouseButton2Click:Connect(function()
         if ActiveExpandedFeature == featureName then
             isSettingsOpen = false
@@ -218,11 +264,14 @@ local function BuildFeature(fc, featureName)
             layout.SortOrder = Enum.SortOrder.LayoutOrder
             
             if featureName == "Aimbot" then
-                CreateToggle(innerFrame, "Wall Check", Aimbot.WallCheck, function(v) Aimbot.WallCheck = v end)
+                CreateCheckbox(innerFrame, "Wall Check", Aimbot.WallCheck, function(v) Aimbot.WallCheck = v end)
                 CreateSlider(innerFrame, "FOV", 50, 800, Aimbot.FOV, function(v) Aimbot.FOV = v end)
                 CreateSlider(innerFrame, "Distance", 100, 2000, Aimbot.MaxDistance, function(v) Aimbot.MaxDistance = v end)
             elseif featureName == "ESP" then
                 CreateSlider(innerFrame, "Max Distance", 100, 2000, ESP.MaxDistance, function(v) ESP.MaxDistance = v end)
+            elseif featureName == "TriggerBot" then
+                CreateCheckbox(innerFrame, "Стрелять только если видно", TriggerBot.WallCheck, function(v) TriggerBot.WallCheck = v end)
+                CreateSlider(innerFrame, "Задержка (мс)", 100, 2000, TriggerBot.Delay, function(v) TriggerBot.Delay = v end)
             end
 
             local targetHeight = innerLayout.AbsoluteContentSize.Y + 12
@@ -230,14 +279,32 @@ local function BuildFeature(fc, featureName)
             TweenService:Create(container, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Size = UDim2.new(1, 0, 0, 40 + targetHeight)}):Play()
         end
     end)
-    
-    container.Name = featureName
+
+    -- Колесико мыши (ПКМ-клик) — активация бинда
+    btn.MouseButton3Click:Connect(function()
+        bindBox.Visible = not bindBox.Visible
+        if bindBox.Visible then
+            bindBox.Text = "?"
+            bindText.Text = ""
+            -- Ждем нажатия клавиши
+            local conn
+            conn = UserInputService.InputBegan:Connect(function(input, processed)
+                if processed then return end
+                if input.UserInputType == Enum.UserInputType.Keyboard then
+                    bindText.Text = input.KeyCode.Name:sub(1,1) -- Берем первую букву
+                    bindBox.Text = ""
+                    BindListeners[featureName] = input.KeyCode
+                    conn:Disconnect()
+                end
+            end)
+        end
+    end)
 end
 
 local function BuildColumn(columnData, index)
     local colFrame = Instance.new("Frame", MainFrame)
-    colFrame.Size = UDim2.new(0, 280, 0, 600)
-    colFrame.Position = UDim2.new(0, 15 + (index - 1) * 300, 0, 0)
+    colFrame.Size = UDim2.new(0, 280, 0, 580)
+    colFrame.Position = UDim2.new(0, 15 + (index - 1) * 300, 0, 10)
     colFrame.BackgroundColor3 = BACKGROUND_COLOR
     colFrame.BackgroundTransparency = 0.1
     colFrame.Visible = false
@@ -259,7 +326,7 @@ local function BuildColumn(columnData, index)
     scroll.Position = UDim2.new(0, 5, 0, 40)
     scroll.BackgroundTransparency = 1
     scroll.BorderSizePixel = 0
-    scroll.ScrollBarThickness = 2
+    scroll.ScrollBarThickness = 3
     scroll.ScrollBarImageColor3 = ACCENT_COLOR
     scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
     scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
@@ -287,7 +354,7 @@ local function SetMenu(open)
             colFrame.Visible = true
             colFrame.Position = UDim2.new(colFrame.Position.X.Scale, colFrame.Position.X.Offset, 0, -20)
             TweenService:Create(colFrame, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-                Position = UDim2.new(colFrame.Position.X.Scale, colFrame.Position.X.Offset, 0, 0), BackgroundTransparency = 0.1
+                Position = UDim2.new(colFrame.Position.X.Scale, colFrame.Position.X.Offset, 0, 10), BackgroundTransparency = 0.1
             }):Play()
         end
     else
@@ -307,6 +374,25 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
     if input.UserInputType ~= Enum.UserInputType.Keyboard or gameProcessed then return end
     if input.KeyCode == Enum.KeyCode.RightShift or input.KeyCode == Enum.KeyCode.RightControl then
         SetMenu(not IsMenuOpen)
+    end
+    -- Активация модуля через бинд
+    for featName, keyCode in pairs(BindListeners) do
+        if input.KeyCode == keyCode then
+            local module = featName == "Aimbot" and Aimbot or (featName == "ESP" and ESP or (featName == "TriggerBot" and TriggerBot or nil))
+            if module then
+                module.Enabled = not module.Enabled
+                local container = nil
+                for _, col in pairs(ColumnFrames) do
+                    local f = col:FindFirstChild(featName, true)
+                    if f then container = f break end
+                end
+                if container then
+                    local st = container:FindFirstChild("TextButton"):FindFirstChild("TextLabel", true) -- Упрощенно
+                    -- (логика обновления UI при бинде)
+                end
+                Helpers.ShowNotification(featName .. " (Bind)", module.Enabled)
+            end
+        end
     end
 end)
 
