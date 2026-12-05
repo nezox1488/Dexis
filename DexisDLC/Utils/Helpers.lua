@@ -1,12 +1,11 @@
-local Players = game:GetService("Players")
 local CoreGui = game:GetService("CoreGui")
 local TweenService = game:GetService("TweenService")
 local SoundService = game:GetService("SoundService")
 local Debris = game:GetService("Debris")
-local TextChatService = game:GetService("TextChatService")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Renderer = loadstring(game:HttpGet("https://raw.githubusercontent.com/nezox1488/Dexis/main/DexisDLC/Render/Renderer.lua"))()
+
+local Helpers = {}
 local ACCENT_COLOR = Color3.fromRGB(0, 200, 255)
 
 local SOUNDS = { ToggleOn = "rbxassetid://7249904928", ToggleOff = "rbxassetid://7249903719" }
@@ -71,19 +70,6 @@ function Helpers.ShowNotification(message, isEnabled)
             Position = UDim2.new(1, -20, 1, 60), BackgroundTransparency = 1
         }):Play()
         task.delay(0.3, function() gui:Destroy() end)
-    end)
-end
-
-function Helpers.SendChat(msg)
-    pcall(function()
-        if TextChatService.ChatVersion == Enum.ChatVersion.TextChatService then
-            local channels = TextChatService:FindFirstChild("TextChannels")
-            local general = channels and channels:FindFirstChild("RBXGeneral")
-            if general then general:SendAsync(msg) end
-        else
-            local ev = ReplicatedStorage:FindFirstChild("DefaultChatSystemChatEvents")
-            if ev then ev.SayMessageRequest:FireServer(msg, "All") end
-        end
     end)
 end
 
