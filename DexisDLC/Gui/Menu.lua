@@ -17,17 +17,15 @@ local BACKGROUND_COLOR = Color3.fromRGB(18, 18, 24)
 local MAIN_COLOR = Color3.fromRGB(30, 30, 40)
 local ROW_COLOR = Color3.fromRGB(40, 40, 52)
 local BORDER_COLOR = Color3.fromRGB(0, 150, 255)
-local COLUMN_TRANSP = 0.05
 
 local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "DexisDLC"
 ScreenGui.ResetOnSpawn = false
 ScreenGui.IgnoreGuiInset = true
-ScreenGui.DisplayOrder = 999
 ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
 
 local MainFrame = Instance.new("Frame")
-MainFrame.Size = UDim2.new(0, 1300, 0, 600)
+MainFrame.Size = UDim2.new(0, 1000, 0, 600)
 MainFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
 MainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
 MainFrame.BackgroundTransparency = 1
@@ -35,264 +33,277 @@ MainFrame.Visible = false
 MainFrame.Parent = ScreenGui
 
 local Columns = {
-    { Name = "Combat", Position = UDim2.new(0, 15, 0, 10), Features = {"Aimbot"} },
-    { Name = "Visuals", Position = UDim2.new(0, 275, 0, 10), Features = {"ESP"} },
-    { Name = "HUD", Position = UDim2.new(0, 535, 0, 10), Features = {"Watermark", "TargetHUD", "KeyBinds", "InventoryHud"} },
-    { Name = "Misc", Position = UDim2.new(0, 795, 0, 10), Features = {"Unload"} }
+    { Name = "Combat", Features = {"Aimbot"} },
+    { Name = "Visuals", Features = {"ESP"} },
+    { Name = "Misc", Features = {"Unload"} }
 }
 
-local ColumnWindows = {}
-local FeatureToggles = {}
-local BIND_SETTINGS = {}
-local ActiveSettingsFrame = nil
-local ListeningBind = false
+local ColumnFrames = {}
+local ActiveExpandedFeature = nil
 
-local function CalculateFixedHeight(columnData)
-    return 45 + 48 * #columnData.Features + 8 * (#columnData.Features - 1) + 12
+local function CreateToggle(parent, label, currentValue, callback)
+    local frame = Instance.new("Frame", parent)
+    frame.Size = UDim2.new(1, 0, 0, 28)
+    frame.BackgroundColor3 = ROW_COLOR
+    frame.BackgroundTransparency = 0.5
+    Renderer.Corner(frame, 4)
+
+    local text = Instance.new("TextLabel", frame)
+    text.Size = UDim2.new(1, -40, 1, 0)
+    text.Position = UDim2.new(0, 8, 0, 0)
+    text.BackgroundTransparency = 1
+    text.Text = label
+    text.TextColor3 = Color3.fromRGB(200, 200, 210)
+    text.Font = Enum.Font.Gotham
+    text.TextSize = 12
+    text.TextXAlignment = Enum.TextXAlignment.Left
+
+    local box = Instance.new("Frame", frame)
+    box.Size = UDim2.new(0, 14, 0, 14)
+    box.Position = UDim2.new(1, -22, 0.5, -7)
+    box.BackgroundColor3 = currentValue and ACCENT_COLOR or Color3.fromRGB(60, 60, 70)
+    Renderer.Corner(box, 3)
+
+    local btn = Instance.new("TextButton", frame)
+    btn.Size = UDim2.new(1, 0, 1, 0)
+    btn.BackgroundTransparency = 1
+    btn.Text = ""
+    btn.MouseButton1Click:Connect(function()
+        currentValue = not currentValue
+        box.BackgroundColor3 = currentValue and ACCENT_COLOR or Color3.fromRGB(60, 60, 70)
+        callback(currentValue)
+    end)
 end
 
-local function BuildFeatureButton(featuresContainer, featureName)
-    local featureFrame = Instance.new("Frame", featuresContainer)
-    featureFrame.Name = featureName .. "_Frame"
-    featureFrame.Size = UDim2.new(1, 0, 0, 40)
-    featureFrame.BackgroundTransparency = 1
+local function CreateSlider(parent, label, min, max, current, callback)
+    local frame = Instance.new("Frame", parent)
+    frame.Size = UDim2.new(1, 0, 0, 38)
+    frame.BackgroundTransparency = 1
 
-    local featureButton = Instance.new("TextButton", featureFrame)
-    featureButton.Size = UDim2.new(1, -4, 0, 40)
-    featureButton.Position = UDim2.new(0, 2, 0, 0)
-    featureButton.BackgroundColor3 = ROW_COLOR
-    featureButton.BackgroundTransparency = 0.1
-    featureButton.Text = ""
-    featureButton.AutoButtonColor = false
-    Renderer.Corner(featureButton, 6)
-    Renderer.Stroke(featureButton, BORDER_COLOR, 1, 0.5)
+    local text = Instance.new("TextLabel", frame)
+    text.Size = UDim2.new(1, 0, 0, 16)
+    text.BackgroundTransparency = 1
+    text.Text = label .. ": " .. current
+    text.TextColor3 = Color3.fromRGB(200, 200, 210)
+    text.Font = Enum.Font.Gotham
+    text.TextSize = 12
+    text.TextXAlignment = Enum.TextXAlignment.Left
 
-    local nameText = Instance.new("TextLabel", featureButton)
-    nameText.Size = UDim2.new(0.72, 0, 1, 0)
-    nameText.Position = UDim2.new(0, 10, 0, 0)
-    nameText.BackgroundTransparency = 1
-    nameText.Text = featureName
-    nameText.TextColor3 = Color3.fromRGB(220, 220, 230)
-    nameText.Font = Enum.Font.GothamBold
-    nameText.TextSize = 13
-    nameText.TextXAlignment = Enum.TextXAlignment.Left
+    local track = Instance.new("Frame", frame)
+    track.Size = UDim2.new(1, 0, 0, 6)
+    track.Position = UDim2.new(0, 0, 0, 22)
+    track.BackgroundColor3 = Color3.fromRGB(50, 50, 60)
+    Renderer.Corner(track, 3)
 
-    local statusLabel = Instance.new("TextLabel", featureButton)
-    statusLabel.Size = UDim2.new(0.28, 0, 1, 0)
-    statusLabel.Position = UDim2.new(0.72, -8, 0, 0)
-    statusLabel.BackgroundTransparency = 1
-    statusLabel.Font = Enum.Font.GothamBold
-    statusLabel.TextSize = 13
-    statusLabel.TextXAlignment = Enum.TextXAlignment.Right
-    statusLabel.Text = "Off"
-    statusLabel.TextColor3 = Color3.fromRGB(120, 120, 130)
+    local fill = Instance.new("Frame", track)
+    fill.Size = UDim2.new((current - min) / (max - min), 0, 1, 0)
+    fill.BackgroundColor3 = ACCENT_COLOR
+    Renderer.Corner(fill, 3)
 
-    FeatureToggles[featureName] = { Button = featureButton, NameLabel = nameText, StatusLabel = statusLabel, Enabled = false, Frame = featureFrame }
-
-    featureButton.MouseEnter:Connect(function()
-        TweenService:Create(featureButton, TweenInfo.new(0.1), {BackgroundTransparency = 0}):Play()
+    local dragging = false
+    track.InputBegan:Connect(function(input) 
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then dragging = true end 
     end)
-    featureButton.MouseLeave:Connect(function()
-        TweenService:Create(featureButton, TweenInfo.new(0.1), {BackgroundTransparency = 0.1}):Play()
+    UserInputService.InputEnded:Connect(function(input) 
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then dragging = false end 
     end)
-
-    featureButton.MouseButton1Click:Connect(function()
-        if featureName == "Unload" then
-            Menu.Unload()
-            return
+    UserInputService.InputChanged:Connect(function(input)
+        if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+            local rel = math.clamp((input.Position.X - track.AbsolutePosition.X) / track.AbsoluteSize.X, 0, 1)
+            local val = math.floor(min + rel * (max - min))
+            fill.Size = UDim2.new(rel, 0, 1, 0)
+            text.Text = label .. ": " .. val
+            callback(val)
         end
+    end)
+end
+
+local function BuildFeature(fc, featureName)
+    local container = Instance.new("Frame", fc)
+    container.Size = UDim2.new(1, 0, 0, 40)
+    container.BackgroundTransparency = 1
+
+    local btn = Instance.new("TextButton", container)
+    btn.Size = UDim2.new(1, 0, 0, 40)
+    btn.BackgroundColor3 = ROW_COLOR
+    btn.BackgroundTransparency = 0.1
+    btn.Text = ""
+    Renderer.Corner(btn, 6)
+    Renderer.Stroke(btn, BORDER_COLOR, 1, 0.5)
+
+    local nameT = Instance.new("TextLabel", btn)
+    nameT.Size = UDim2.new(0.7, 0, 1, 0)
+    nameT.Position = UDim2.new(0, 10, 0, 0)
+    nameT.BackgroundTransparency = 1
+    nameT.Text = featureName
+    nameT.TextColor3 = Color3.fromRGB(220, 220, 230)
+    nameT.Font = Enum.Font.GothamBold
+    nameT.TextSize = 13
+    nameT.TextXAlignment = Enum.TextXAlignment.Left
+
+    local status = Instance.new("TextLabel", btn)
+    status.Size = UDim2.new(0.3, 0, 1, 0)
+    status.Position = UDim2.new(0.7, -10, 0, 0)
+    status.BackgroundTransparency = 1
+    status.Text = "Off"
+    status.TextColor3 = Color3.fromRGB(120, 120, 130)
+    status.Font = Enum.Font.GothamBold
+    status.TextSize = 13
+    status.TextXAlignment = Enum.TextXAlignment.Right
+
+    local settingsFrame = Instance.new("Frame", container)
+    settingsFrame.Size = UDim2.new(1, 0, 0, 0)
+    settingsFrame.Position = UDim2.new(0, 0, 0, 42)
+    settingsFrame.BackgroundTransparency = 1
+    settingsFrame.ClipsDescendants = true
+    settingsFrame.Visible = false
+
+    local innerFrame = Instance.new("Frame", settingsFrame)
+    innerFrame.Size = UDim2.new(1, -10, 0, 0)
+    innerFrame.Position = UDim2.new(0, 5, 0, 0)
+    innerFrame.BackgroundColor3 = MAIN_COLOR
+    innerFrame.BackgroundTransparency = 0.3
+    Renderer.Corner(innerFrame, 6)
+    
+    local innerLayout = Instance.new("UIListLayout", innerFrame)
+    innerLayout.Padding = UDim.new(0, 6)
+    innerLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    innerLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+
+    local pad = Instance.new("UIPadding", innerFrame)
+    pad.PaddingTop = UDim.new(0, 6)
+    pad.PaddingBottom = UDim.new(0, 6)
+
+    local isSettingsOpen = false
+
+    btn.MouseButton1Click:Connect(function()
+        if featureName == "Unload" then Menu.Unload() return end
         local module = featureName == "Aimbot" and Aimbot or (featureName == "ESP" and ESP or nil)
         if module then
             module.Enabled = not module.Enabled
-            FeatureToggles[featureName].Enabled = module.Enabled
-            statusLabel.Text = module.Enabled and "On" or "Off"
-            statusLabel.TextColor3 = module.Enabled and ACCENT_COLOR or Color3.fromRGB(120, 120, 130)
+            status.Text = module.Enabled and "On" or "Off"
+            status.TextColor3 = module.Enabled and ACCENT_COLOR or Color3.fromRGB(120, 120, 130)
             Helpers.PlayToggleSound(module.Enabled)
-            Helpers.ShowNotification(featureName .. ": " .. (module.Enabled and "ENABLED" or "DISABLED"), module.Enabled)
+            Helpers.ShowNotification(featureName, module.Enabled)
         end
     end)
 
-    featureButton.MouseButton2Click:Connect(function()
-        if ActiveSettingsFrame then ActiveSettingsFrame:Destroy() end
-        local settingsFrame = Instance.new("Frame")
-        settingsFrame.Size = UDim2.new(0, 220, 0, 150)
-        settingsFrame.Position = UDim2.new(0, featureButton.AbsolutePosition.X + featureButton.AbsoluteSize.X + 10, 0, featureButton.AbsolutePosition.Y)
-        settingsFrame.BackgroundColor3 = MAIN_COLOR
-        settingsFrame.BackgroundTransparency = 0.05
-        settingsFrame.Parent = ScreenGui
-        Renderer.Corner(settingsFrame, 8)
-        Renderer.Stroke(settingsFrame, BORDER_COLOR, 1, 0.3)
-        ActiveSettingsFrame = settingsFrame
-
-        local layout = Instance.new("UIListLayout", settingsFrame)
-        layout.Padding = UDim.new(0, 6)
-        layout.SortOrder = Enum.SortOrder.LayoutOrder
-
-        local function addToggle(label, current, callback)
-            local btn = Instance.new("TextButton", settingsFrame)
-            btn.Size = UDim2.new(1, -10, 0, 30)
-            btn.BackgroundColor3 = ROW_COLOR
-            btn.Text = label
-            btn.TextColor3 = Color3.fromRGB(220, 220, 230)
-            btn.Font = Enum.Font.GothamBold
-            btn.TextSize = 12
-            btn.TextXAlignment = Enum.TextXAlignment.Left
-            Renderer.Corner(btn, 4)
-            local pad = Instance.new("UIPadding", btn)
-            pad.PaddingLeft = UDim.new(0, 8)
-            btn.MouseButton1Click:Connect(function()
-                current = not current
-                btn.Text = label .. ": " .. (current and "ON" or "OFF")
-                callback(current)
-            end)
-            btn.Text = label .. ": " .. (current and "ON" or "OFF")
-        end
-
-        if featureName == "Aimbot" then
-            addToggle("Wall Check", Aimbot.WallCheck, function(v) Aimbot.WallCheck = v end)
-            local fovLabel = Instance.new("TextLabel", settingsFrame)
-            fovLabel.Size = UDim2.new(1, -10, 0, 20)
-            fovLabel.BackgroundTransparency = 1
-            fovLabel.Text = "FOV: " .. Aimbot.FOV
-            fovLabel.TextColor3 = Color3.fromRGB(200, 200, 210)
-            fovLabel.Font = Enum.Font.Gotham
-            fovLabel.TextSize = 12
-            fovLabel.TextXAlignment = Enum.TextXAlignment.Left
-            local pad2 = Instance.new("UIPadding", fovLabel)
-            pad2.PaddingLeft = UDim.new(0, 8)
-            local slider = Instance.new("TextButton", settingsFrame)
-            slider.Size = UDim2.new(1, -20, 0, 10)
-            slider.BackgroundColor3 = ROW_COLOR
-            slider.Text = ""
-            Renderer.Corner(slider, 5)
-            local fill = Instance.new("Frame", slider)
-            fill.Size = UDim2.new(Aimbot.FOV / 800, 0, 1, 0)
-            fill.BackgroundColor3 = ACCENT_COLOR
-            Renderer.Corner(fill, 5)
-            local dragging = false
-            slider.InputBegan:Connect(function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 then dragging = true end end)
-            UserInputService.InputEnded:Connect(function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 then dragging = false end end)
-            UserInputService.InputChanged:Connect(function(input)
-                if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
-                    local rel = math.clamp((input.Position.X - slider.AbsolutePosition.X) / slider.AbsoluteSize.X, 0, 1)
-                    Aimbot.FOV = math.floor(rel * 800)
-                    fill.Size = UDim2.new(rel, 0, 1, 0)
-                    fovLabel.Text = "FOV: " .. Aimbot.FOV
+    btn.MouseButton2Click:Connect(function()
+        if ActiveExpandedFeature == featureName then
+            isSettingsOpen = false
+            ActiveExpandedFeature = nil
+            TweenService:Create(settingsFrame, TweenInfo.new(0.25, Enum.EasingStyle.Quad), {Size = UDim2.new(1, 0, 0, 0)}):Play()
+            TweenService:Create(container, TweenInfo.new(0.25, Enum.EasingStyle.Quad), {Size = UDim2.new(1, 0, 0, 40)}):Play()
+            task.delay(0.25, function() if not isSettingsOpen then settingsFrame.Visible = false end end)
+        else
+            if ActiveExpandedFeature then
+                local prev = fc:FindFirstChild(ActiveExpandedFeature)
+                if prev then
+                    local pFrame = prev:FindFirstChildWhichIsA("Frame")
+                    if pFrame then
+                        pFrame.Visible = false
+                        TweenService:Create(pFrame, TweenInfo.new(0.2), {Size = UDim2.new(1, 0, 0, 0)}):Play()
+                        TweenService:Create(prev, TweenInfo.new(0.2), {Size = UDim2.new(1, 0, 0, 40)}):Play()
+                    end
                 end
-            end)
-        elseif featureName == "ESP" then
-            local distLabel = Instance.new("TextLabel", settingsFrame)
-            distLabel.Size = UDim2.new(1, -10, 0, 20)
-            distLabel.BackgroundTransparency = 1
-            distLabel.Text = "Max Distance: " .. ESP.MaxDistance
-            distLabel.TextColor3 = Color3.fromRGB(200, 200, 210)
-            distLabel.Font = Enum.Font.Gotham
-            distLabel.TextSize = 12
-            distLabel.TextXAlignment = Enum.TextXAlignment.Left
-            local pad3 = Instance.new("UIPadding", distLabel)
-            pad3.PaddingLeft = UDim.new(0, 8)
-            local slider2 = Instance.new("TextButton", settingsFrame)
-            slider2.Size = UDim2.new(1, -20, 0, 10)
-            slider2.BackgroundColor3 = ROW_COLOR
-            slider2.Text = ""
-            Renderer.Corner(slider2, 5)
-            local fill2 = Instance.new("Frame", slider2)
-            fill2.Size = UDim2.new(ESP.MaxDistance / 2000, 0, 1, 0)
-            fill2.BackgroundColor3 = ACCENT_COLOR
-            Renderer.Corner(fill2, 5)
-            local dragging2 = false
-            slider2.InputBegan:Connect(function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 then dragging2 = true end end)
-            UserInputService.InputEnded:Connect(function(input) if input.UserInputType == Enum.UserInputType.MouseButton1 then dragging2 = false end end)
-            UserInputService.InputChanged:Connect(function(input)
-                if dragging2 and input.UserInputType == Enum.UserInputType.MouseMovement then
-                    local rel = math.clamp((input.Position.X - slider2.AbsolutePosition.X) / slider2.AbsoluteSize.X, 0, 1)
-                    ESP.MaxDistance = math.floor(rel * 2000)
-                    fill2.Size = UDim2.new(rel, 0, 1, 0)
-                    distLabel.Text = "Max Distance: " .. ESP.MaxDistance
-                end
-            end)
+            end
+            
+            ActiveExpandedFeature = featureName
+            isSettingsOpen = true
+            settingsFrame.Visible = true
+            
+            innerFrame:ClearAllChildren()
+            local layout = Instance.new("UIListLayout", innerFrame)
+            layout.Padding = UDim.new(0, 6)
+            layout.SortOrder = Enum.SortOrder.LayoutOrder
+            
+            if featureName == "Aimbot" then
+                CreateToggle(innerFrame, "Wall Check", Aimbot.WallCheck, function(v) Aimbot.WallCheck = v end)
+                CreateSlider(innerFrame, "FOV", 50, 800, Aimbot.FOV, function(v) Aimbot.FOV = v end)
+                CreateSlider(innerFrame, "Distance", 100, 2000, Aimbot.MaxDistance, function(v) Aimbot.MaxDistance = v end)
+            elseif featureName == "ESP" then
+                CreateSlider(innerFrame, "Max Distance", 100, 2000, ESP.MaxDistance, function(v) ESP.MaxDistance = v end)
+            end
+
+            local targetHeight = innerLayout.AbsoluteContentSize.Y + 12
+            TweenService:Create(settingsFrame, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Size = UDim2.new(1, 0, 0, targetHeight)}):Play()
+            TweenService:Create(container, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Size = UDim2.new(1, 0, 0, 40 + targetHeight)}):Play()
         end
     end)
+    
+    container.Name = featureName
 end
 
-local function BuildOneColumn(columnData)
-    local columnWindow = Instance.new("Frame", MainFrame)
-    columnWindow.Name = columnData.Name .. "_Column"
-    columnWindow.Size = UDim2.new(0, 250, 0, CalculateFixedHeight(columnData))
-    columnWindow.Position = columnData.Position
-    columnWindow.BackgroundColor3 = BACKGROUND_COLOR
-    columnWindow.BackgroundTransparency = COLUMN_TRANSP
-    columnWindow.Visible = false
-    Renderer.Corner(columnWindow, 10)
-    Renderer.Stroke(columnWindow, BORDER_COLOR, 1, 0.4)
+local function BuildColumn(columnData, index)
+    local colFrame = Instance.new("Frame", MainFrame)
+    colFrame.Size = UDim2.new(0, 280, 0, 600)
+    colFrame.Position = UDim2.new(0, 15 + (index - 1) * 300, 0, 0)
+    colFrame.BackgroundColor3 = BACKGROUND_COLOR
+    colFrame.BackgroundTransparency = 0.1
+    colFrame.Visible = false
+    Renderer.Corner(colFrame, 10)
+    Renderer.Stroke(colFrame, BORDER_COLOR, 1, 0.3)
 
-    local titleFrame = Instance.new("Frame", columnWindow)
-    titleFrame.Size = UDim2.new(1, 0, 0, 35)
-    titleFrame.BackgroundColor3 = MAIN_COLOR
-    Renderer.Corner(titleFrame, 10)
-    local titleLabel = Instance.new("TextLabel", titleFrame)
-    titleLabel.Size = UDim2.new(1, -10, 1, 0)
-    titleLabel.Position = UDim2.new(0, 10, 0, 0)
-    titleLabel.BackgroundTransparency = 1
-    titleLabel.Text = columnData.Name
-    titleLabel.TextColor3 = ACCENT_COLOR
-    titleLabel.Font = Enum.Font.GothamBlack
-    titleLabel.TextSize = 14
-    titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+    local title = Instance.new("TextLabel", colFrame)
+    title.Size = UDim2.new(1, -20, 0, 35)
+    title.Position = UDim2.new(0, 10, 0, 5)
+    title.BackgroundTransparency = 1
+    title.Text = columnData.Name
+    title.TextColor3 = ACCENT_COLOR
+    title.Font = Enum.Font.GothamBlack
+    title.TextSize = 15
+    title.TextXAlignment = Enum.TextXAlignment.Left
 
-    local fc = Instance.new("Frame", columnWindow)
-    fc.Name = "FeaturesContainer"
-    fc.Size = UDim2.new(1, -12, 1, -47)
-    fc.Position = UDim2.new(0, 6, 0, 41)
-    fc.BackgroundTransparency = 1
-    local layout = Instance.new("UIListLayout", fc)
+    local scroll = Instance.new("ScrollingFrame", colFrame)
+    scroll.Size = UDim2.new(1, -10, 1, -50)
+    scroll.Position = UDim2.new(0, 5, 0, 40)
+    scroll.BackgroundTransparency = 1
+    scroll.BorderSizePixel = 0
+    scroll.ScrollBarThickness = 2
+    scroll.ScrollBarImageColor3 = ACCENT_COLOR
+    scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+    scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+
+    local layout = Instance.new("UIListLayout", scroll)
     layout.Padding = UDim.new(0, 8)
     layout.SortOrder = Enum.SortOrder.LayoutOrder
 
-    ColumnWindows[columnData.Name] = columnWindow
-
-    for _, featureName in ipairs(columnData.Features) do
-        BuildFeatureButton(fc, featureName)
+    for _, feat in ipairs(columnData.Features) do
+        BuildFeature(scroll, feat)
     end
+
+    ColumnFrames[columnData.Name] = colFrame
 end
 
-for _, columnData in ipairs(Columns) do BuildOneColumn(columnData) end
+for i, col in ipairs(Columns) do BuildColumn(col, i) end
 
 local function SetMenu(open)
     IsMenuOpen = open
     Helpers.PlayToggleSound(open)
     if open then
         MainFrame.Visible = true
-        Renderer.SetBlur(25)
-        for _, columnData in ipairs(Columns) do
-            local cw = ColumnWindows[columnData.Name]
-            if cw then
-                cw.Visible = true
-                cw.Position = UDim2.new(columnData.Position.X.Scale, columnData.Position.X.Offset, columnData.Position.Y.Scale, columnData.Position.Y.Offset - 30)
-                cw.BackgroundTransparency = 1
-                TweenService:Create(cw, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-                    Position = columnData.Position, BackgroundTransparency = COLUMN_TRANSP
-                }):Play()
-            end
+        Renderer.SetBlur(20)
+        for _, colFrame in pairs(ColumnFrames) do
+            colFrame.Visible = true
+            colFrame.Position = UDim2.new(colFrame.Position.X.Scale, colFrame.Position.X.Offset, 0, -20)
+            TweenService:Create(colFrame, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+                Position = UDim2.new(colFrame.Position.X.Scale, colFrame.Position.X.Offset, 0, 0), BackgroundTransparency = 0.1
+            }):Play()
         end
     else
         Renderer.SetBlur(0)
-        for _, columnData in ipairs(Columns) do
-            local cw = ColumnWindows[columnData.Name]
-            if cw then
-                TweenService:Create(cw, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-                    Position = UDim2.new(columnData.Position.X.Scale, columnData.Position.X.Offset, columnData.Position.Y.Scale, columnData.Position.Y.Offset + 30),
-                    BackgroundTransparency = 1
-                }):Play()
-                task.delay(0.25, function() if not IsMenuOpen then cw.Visible = false end end)
-            end
+        for _, colFrame in pairs(ColumnFrames) do
+            TweenService:Create(colFrame, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+                Position = UDim2.new(colFrame.Position.X.Scale, colFrame.Position.X.Offset, 0, -20), BackgroundTransparency = 1
+            }):Play()
+            task.delay(0.25, function() if not IsMenuOpen then colFrame.Visible = false end end)
         end
         task.delay(0.3, function() if not IsMenuOpen then MainFrame.Visible = false end end)
     end
 end
 
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
-    if Unloaded or ListeningBind then return end
+    if Unloaded then return end
     if input.UserInputType ~= Enum.UserInputType.Keyboard or gameProcessed then return end
     if input.KeyCode == Enum.KeyCode.RightShift or input.KeyCode == Enum.KeyCode.RightControl then
         SetMenu(not IsMenuOpen)
@@ -304,9 +315,7 @@ function Menu.Unload()
     Unloaded = true
     Renderer.SetBlur(0)
     Helpers.ShowNotification("DexisDLC выгружен", false)
-    task.delay(0.4, function()
-        ScreenGui:Destroy()
-    end)
+    task.delay(0.4, function() ScreenGui:Destroy() end)
 end
 
 return Menu
