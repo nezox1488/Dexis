@@ -4,6 +4,7 @@ local Modules = {
     "Utils/Helpers.lua",
     "Modules/Aimbot.lua",
     "Modules/ESP.lua",
+    "Modules/TriggerBot.lua", 
     "Gui/Menu.lua"
 }
 
@@ -20,4 +21,4 @@ for _, path in ipairs(Modules) do
     print("[DexisDLC] Загружено: " .. path)
 end
 
-print("[DexisDLC] Клиент успешно загружен! Меню — Right Shift.")
+print("[DexisDLC] Клиент успешно загружен")
