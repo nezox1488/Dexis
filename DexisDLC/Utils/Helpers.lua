@@ -5,9 +5,8 @@ local SoundService = game:GetService("SoundService")
 local Debris = game:GetService("Debris")
 local TextChatService = game:GetService("TextChatService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Renderer = require(script.Parent.Parent.Render.Renderer)
 
-local Helpers = {}
+local Renderer = loadstring(game:HttpGet("https://raw.githubusercontent.com/nezox1488/Dexis/main/DexisDLC/Render/Renderer.lua"))()
 local ACCENT_COLOR = Color3.fromRGB(0, 200, 255)
 
 local SOUNDS = { ToggleOn = "rbxassetid://7249904928", ToggleOff = "rbxassetid://7249903719" }
