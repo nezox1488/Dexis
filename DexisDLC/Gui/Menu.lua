@@ -42,6 +42,7 @@ local Columns = {
 local ColumnFrames = {}
 local ActiveExpandedFeature = nil
 local BindListeners = {}
+local FeatureButtons = {}
 
 local function CreateCheckbox(parent, label, currentValue, callback)
     local frame = Instance.new("Frame", parent)
@@ -55,7 +56,6 @@ local function CreateCheckbox(parent, label, currentValue, callback)
 
     local text = Instance.new("TextLabel", frame)
     text.Size = UDim2.new(1, -35, 1, 0)
-    text.Position = UDim2.new(0, 0, 0, 0)
     text.BackgroundTransparency = 1
     text.Text = label
     text.TextColor3 = Color3.fromRGB(200, 200, 210)
@@ -116,7 +116,6 @@ local function CreateSlider(parent, label, min, max, current, callback)
     fill.BackgroundColor3 = ACCENT_COLOR
     Renderer.Corner(fill, 3)
 
-    -- Круглый бегунок (как на картинке)
     local thumb = Instance.new("Frame", track)
     thumb.Size = UDim2.new(0, 14, 0, 14)
     thumb.Position = UDim2.new((current - min) / (max - min), -7, 0.5, -7)
@@ -157,6 +156,7 @@ local function BuildFeature(fc, featureName)
     btn.Text = ""
     Renderer.Corner(btn, 6)
     Renderer.Stroke(btn, BORDER_COLOR, 1, 0.5)
+    FeatureButtons[featureName] = btn
 
     local nameT = Instance.new("TextLabel", btn)
     nameT.Size = UDim2.new(0.5, 0, 1, 0)
@@ -168,13 +168,12 @@ local function BuildFeature(fc, featureName)
     nameT.TextSize = 13
     nameT.TextXAlignment = Enum.TextXAlignment.Left
 
-    -- Квадратик для бинда
     local bindBox = Instance.new("TextButton", btn)
     bindBox.Size = UDim2.new(0, 20, 0, 20)
     bindBox.Position = UDim2.new(1, -85, 0.5, -10)
     bindBox.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
     bindBox.Text = ""
-    bindBox.Visible = false 
+    bindBox.Visible = false
     Renderer.Corner(bindBox, 4)
     Renderer.Stroke(bindBox, Color3.fromRGB(80, 80, 90), 1, 0)
 
@@ -278,24 +277,6 @@ local function BuildFeature(fc, featureName)
             TweenService:Create(container, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Size = UDim2.new(1, 0, 0, 40 + targetHeight)}):Play()
         end
     end)
-
-    btn.MouseButton3Click:Connect(function()
-        bindBox.Visible = not bindBox.Visible
-        if bindBox.Visible then
-            bindBox.Text = "?"
-            bindText.Text = ""
-            local conn
-            conn = UserInputService.InputBegan:Connect(function(input, processed)
-                if processed then return end
-                if input.UserInputType == Enum.UserInputType.Keyboard then
-                    bindText.Text = input.KeyCode.Name:sub(1,1) -- Берем первую букву
-                    bindBox.Text = ""
-                    BindListeners[featureName] = input.KeyCode
-                    conn:Disconnect()
-                end
-            end)
-        end
-    end)
 end
 
 local function BuildColumn(columnData, index)
@@ -341,8 +322,43 @@ end
 
 for i, col in ipairs(Columns) do BuildColumn(col, i) end
 
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed or not IsMenuOpen then return end
+    if input.UserInputType == Enum.UserInputType.MouseButton3 then
+        local mouse = UserInputService:GetMouseLocation()
+        for featureName, btn in pairs(FeatureButtons) do
+            if mouse.X >= btn.AbsolutePosition.X and mouse.X <= btn.AbsolutePosition.X + btn.AbsoluteSize.X and
+               mouse.Y >= btn.AbsolutePosition.Y and mouse.Y <= btn.AbsolutePosition.Y + btn.AbsoluteSize.Y then
+                
+                local bindBox = btn:FindFirstChildWhichIsA("TextButton")
+                local bindText = bindBox and bindBox:FindFirstChildWhichIsA("TextLabel")
+                
+                if bindBox and bindText then
+                    bindBox.Visible = not bindBox.Visible
+                    if bindBox.Visible then
+                        bindBox.Text = "?"
+                        bindText.Text = ""
+                        local conn
+                        conn = UserInputService.InputBegan:Connect(function(keyInput, keyProcessed)
+                            if keyProcessed then return end
+                            if keyInput.UserInputType == Enum.UserInputType.Keyboard then
+                                bindText.Text = keyInput.KeyCode.Name:sub(1,1)
+                                bindBox.Text = ""
+                                BindListeners[featureName] = keyInput.KeyCode
+                                conn:Disconnect()
+                            end
+                        end)
+                    end
+                end
+                break
+            end
+        end
+    end
+end)
+
 local function SetMenu(open)
     IsMenuOpen = open
+    print("[DexisDLC] Menu Toggled: " .. tostring(open))
     Helpers.PlayToggleSound(open)
     if open then
         MainFrame.Visible = true
@@ -369,22 +385,18 @@ end
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
     if Unloaded then return end
     if input.UserInputType ~= Enum.UserInputType.Keyboard or gameProcessed then return end
-    if input.KeyCode == Enum.KeyCode.RightShift or input.KeyCode == Enum.KeyCode.RightControl then
+    
+    -- Попробуй RightShift, RightControl, Insert или F1
+    if input.KeyCode == Enum.KeyCode.RightShift or input.KeyCode == Enum.KeyCode.RightControl 
+    or input.KeyCode == Enum.KeyCode.Insert or input.KeyCode == Enum.KeyCode.F1 then
         SetMenu(not IsMenuOpen)
     end
+    
     for featName, keyCode in pairs(BindListeners) do
         if input.KeyCode == keyCode then
             local module = featName == "Aimbot" and Aimbot or (featName == "ESP" and ESP or (featName == "TriggerBot" and TriggerBot or nil))
             if module then
                 module.Enabled = not module.Enabled
-                local container = nil
-                for _, col in pairs(ColumnFrames) do
-                    local f = col:FindFirstChild(featName, true)
-                    if f then container = f break end
-                end
-                if container then
-                    local st = container:FindFirstChild("TextButton"):FindFirstChild("TextLabel", true)
-                end
                 Helpers.ShowNotification(featName .. " (Bind)", module.Enabled)
             end
         end
