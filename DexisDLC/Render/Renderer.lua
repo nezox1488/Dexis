@@ -2,7 +2,6 @@ local Lighting = game:GetService("Lighting")
 local TweenService = game:GetService("TweenService")
 local Renderer = {}
 
--- Блюр
 local blur = Instance.new("BlurEffect")
 blur.Name = "DexisDLC_Blur"
 blur.Size = 0
@@ -26,13 +25,6 @@ function Renderer.Stroke(parent, color, thick, transp)
     s.Transparency = transp or 0.3
     s.Parent = parent
     return s
-end
-
-function Renderer.Gradient(parent, c1, c2)
-    local g = Instance.new("UIGradient")
-    g.Color = ColorSequence.new{ColorSequenceKeypoint.new(0, c1), ColorSequenceKeypoint.new(1, c2)}
-    g.Parent = parent
-    return g
 end
 
 return Renderer
