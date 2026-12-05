@@ -5,10 +5,11 @@ local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 local LocalPlayer = Players.LocalPlayer
 
-local Renderer = require(script.Parent.Parent.Render.Renderer)
-local Helpers = require(script.Parent.Parent.Utils.Helpers)
-local Aimbot = require(script.Parent.Parent.Modules.Aimbot)
-local ESP = require(script.Parent.Parent.Modules.ESP)
+-- ИСПРАВЛЕННЫЕ ССЫЛКИ ДЛЯ ЗАГРУЗКИ ЧЕРЕЗ LOADSTRING
+local Renderer = loadstring(game:HttpGet("https://raw.githubusercontent.com/nezox1488/Dexis/main/DexisDLC/Render/Renderer.lua"))()
+local Helpers = loadstring(game:HttpGet("https://raw.githubusercontent.com/nezox1488/Dexis/main/DexisDLC/Utils/Helpers.lua"))()
+local Aimbot = loadstring(game:HttpGet("https://raw.githubusercontent.com/nezox1488/Dexis/main/DexisDLC/Modules/Aimbot.lua"))()
+local ESP = loadstring(game:HttpGet("https://raw.githubusercontent.com/nezox1488/Dexis/main/DexisDLC/Modules/ESP.lua"))()
 
 local Menu = {}
 local IsMenuOpen = false
