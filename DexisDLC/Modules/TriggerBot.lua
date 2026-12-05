@@ -2,14 +2,16 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Camera = workspace.CurrentCamera
 local LocalPlayer = Players.LocalPlayer
+local VirtualInputManager = game:GetService("VirtualInputManager")
 
 local TriggerBot = {
     Enabled = false,
-    Delay = 700,
+    Delay = 700, -- мс
     WallCheck = true
 }
 
 local lastShot = 0
+local isShooting = false
 
 local function isEnemy(player)
     if player == LocalPlayer then return false end
@@ -27,12 +29,9 @@ local function isVisible(targetPart)
 end
 
 RunService.RenderStepped:Connect(function()
-    if not TriggerBot.Enabled then return end
+    if not TriggerBot.Enabled or isShooting then return end
     if tick() - lastShot < (TriggerBot.Delay / 1000) then return end
 
-    local targetPos, onScreen = Camera:WorldToViewportPoint(Camera.CFrame.Position + Camera.CFrame.LookVector * 100)
-    if not onScreen then return end
-    
     local mouse = game:GetService("UserInputService"):GetMouseLocation()
     local ray = Camera:ViewportPointToRay(mouse.X, mouse.Y)
     local rayParams = RaycastParams.new()
@@ -47,10 +46,14 @@ RunService.RenderStepped:Connect(function()
             if TriggerBot.WallCheck and head and not isVisible(head) then return end
             
             lastShot = tick()
-            local vim = game:GetService("VirtualInputManager")
-            vim:SendMouseButtonEvent(mouse.X, mouse.Y, 0, true, game, 1)
-            task.wait(0.05)
-            vim:SendMouseButtonEvent(mouse.X, mouse.Y, 0, false, game, 1)
+            isShooting = true
+            
+            -- Эмуляция нажатия ЛКМ без блокировки потока
+            VirtualInputManager:SendMouseButtonEvent(mouse.X, mouse.Y, 0, true, game, 1)
+            task.delay(0.05, function()
+                VirtualInputManager:SendMouseButtonEvent(mouse.X, mouse.Y, 0, false, game, 1)
+                isShooting = false
+            end)
         end
     end
 end)
