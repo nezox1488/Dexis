@@ -46,7 +46,7 @@ local FeatureButtons = {}
 
 local function CreateCheckbox(parent, label, currentValue, callback)
     local frame = Instance.new("Frame", parent)
-    frame.Size = UDim2.new(1, -10, 0, 26)
+    frame.Size = UDim2.new(1, 0, 0, 26)
     frame.BackgroundColor3 = ROW_COLOR
     frame.BackgroundTransparency = 0.5
     Renderer.Corner(frame, 4)
@@ -93,7 +93,7 @@ end
 
 local function CreateSlider(parent, label, min, max, current, callback)
     local frame = Instance.new("Frame", parent)
-    frame.Size = UDim2.new(1, -10, 0, 35)
+    frame.Size = UDim2.new(1, 0, 0, 35)
     frame.BackgroundTransparency = 1
 
     local text = Instance.new("TextLabel", frame)
@@ -272,6 +272,9 @@ local function BuildFeature(fc, featureName)
                 CreateSlider(innerFrame, "Задержка (мс)", 100, 2000, TriggerBot.Delay, function(v) TriggerBot.Delay = v end)
             end
 
+            -- Ждем 1 кадр, чтобы Roblox посчитал размеры
+            task.wait()
+            
             local targetHeight = innerLayout.AbsoluteContentSize.Y + 12
             TweenService:Create(settingsFrame, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Size = UDim2.new(1, 0, 0, targetHeight)}):Play()
             TweenService:Create(container, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Size = UDim2.new(1, 0, 0, 40 + targetHeight)}):Play()
@@ -322,7 +325,6 @@ end
 
 for i, col in ipairs(Columns) do BuildColumn(col, i) end
 
--- Обработка нажатия колесика мыши (Middle Click) БЕЗ MouseButton3Click
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
     if gameProcessed or not IsMenuOpen then return end
     if input.UserInputType == Enum.UserInputType.MouseButton3 then
