@@ -8,6 +8,7 @@ local Helpers = loadstring(game:HttpGet("https://raw.githubusercontent.com/nezox
 local Aimbot = loadstring(game:HttpGet("https://raw.githubusercontent.com/nezox1488/Dexis/main/DexisDLC/Modules/Aimbot.lua"))()
 local ESP = loadstring(game:HttpGet("https://raw.githubusercontent.com/nezox1488/Dexis/main/DexisDLC/Modules/ESP.lua"))()
 local TriggerBot = loadstring(game:HttpGet("https://raw.githubusercontent.com/nezox1488/Dexis/main/DexisDLC/Modules/TriggerBot.lua"))()
+local Arrows = loadstring(game:HttpGet("https://raw.githubusercontent.com/nezox1488/Dexis/main/DexisDLC/Modules/Arrows.lua"))()
 
 local Menu = {}
 local IsMenuOpen = false
@@ -35,7 +36,7 @@ MainFrame.Parent = ScreenGui
 
 local Columns = {
     { Name = "Combat", Features = {"Aimbot", "TriggerBot"} },
-    { Name = "Visuals", Features = {"ESP"} },
+    { Name = "Visuals", Features = {"ESP", "Arrows"} },
     { Name = "Misc", Features = {"Unload"} }
 }
 
@@ -222,7 +223,7 @@ local function BuildFeature(fc, featureName)
 
     btn.MouseButton1Click:Connect(function()
         if featureName == "Unload" then Menu.Unload() return end
-        local module = featureName == "Aimbot" and Aimbot or (featureName == "ESP" and ESP or (featureName == "TriggerBot" and TriggerBot or nil))
+        local module = featureName == "Aimbot" and Aimbot or (featureName == "ESP" and ESP or (featureName == "TriggerBot" and TriggerBot or (featureName == "Arrows" and Arrows or nil)))
         if module then
             module.Enabled = not module.Enabled
             status.Text = module.Enabled and "On" or "Off"
@@ -261,27 +262,33 @@ local function BuildFeature(fc, featureName)
             layout.Padding = UDim.new(0, 6)
             layout.SortOrder = Enum.SortOrder.LayoutOrder
             
-            local itemCount = 0
             local itemHeight = 0
             
             if featureName == "Aimbot" then
                 CreateCheckbox(innerFrame, "Wall Check", Aimbot.WallCheck, function(v) Aimbot.WallCheck = v end)
                 CreateSlider(innerFrame, "FOV", 50, 800, Aimbot.FOV, function(v) Aimbot.FOV = v end)
                 CreateSlider(innerFrame, "Distance", 100, 2000, Aimbot.MaxDistance, function(v) Aimbot.MaxDistance = v end)
-                itemCount = 3
-                itemHeight = 26 + 35 + 35 + 12 -- Высота элементов + отступы
-            elseif featureName == "ESP" then
-                CreateSlider(innerFrame, "Max Distance", 100, 2000, ESP.MaxDistance, function(v) ESP.MaxDistance = v end)
-                itemCount = 1
-                itemHeight = 35 + 6
+                itemHeight = 26 + 35 + 35 + 12
             elseif featureName == "TriggerBot" then
                 CreateCheckbox(innerFrame, "Стрелять только если видно", TriggerBot.WallCheck, function(v) TriggerBot.WallCheck = v end)
                 CreateSlider(innerFrame, "Задержка (мс)", 100, 2000, TriggerBot.Delay, function(v) TriggerBot.Delay = v end)
-                itemCount = 2
                 itemHeight = 26 + 35 + 12
+            elseif featureName == "ESP" then
+                CreateCheckbox(innerFrame, "Box", ESP.ShowBox, function(v) ESP.ShowBox = v end)
+                CreateCheckbox(innerFrame, "Health Bar", ESP.ShowHealth, function(v) ESP.ShowHealth = v end)
+                CreateCheckbox(innerFrame, "Skeleton", ESP.ShowSkeleton, function(v) ESP.ShowSkeleton = v end)
+                CreateCheckbox(innerFrame, "Chams", ESP.ShowChams, function(v) ESP.ShowChams = v end)
+                CreateCheckbox(innerFrame, "Glow", ESP.ShowGlow, function(v) ESP.ShowGlow = v end)
+                CreateSlider(innerFrame, "Max Distance", 100, 2000, ESP.MaxDistance, function(v) ESP.MaxDistance = v end)
+                itemHeight = (26 * 5) + 35 + 36
+            elseif featureName == "Arrows" then
+                CreateSlider(innerFrame, "Radius", 40, 300, Arrows.Radius, function(v) Arrows.Radius = v end)
+                CreateSlider(innerFrame, "Size", 8, 64, Arrows.Size, function(v) Arrows.Size = v end)
+                CreateSlider(innerFrame, "Max Dist", 100, 5000, Arrows.MaxDist, function(v) Arrows.MaxDist = v end)
+                CreateSlider(innerFrame, "Anim Speed", 1, 8, Arrows.AnimSpeed, function(v) Arrows.AnimSpeed = v end)
+                itemHeight = (35 * 4) + 24
             end
 
-            -- Принудительно задаем высоту, чтобы ничего не обрезалось
             local targetHeight = itemHeight + 12
             TweenService:Create(settingsFrame, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Size = UDim2.new(1, 0, 0, targetHeight)}):Play()
             TweenService:Create(container, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Size = UDim2.new(1, 0, 0, 40 + targetHeight)}):Play()
@@ -400,7 +407,7 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
     
     for featName, keyCode in pairs(BindListeners) do
         if input.KeyCode == keyCode then
-            local module = featName == "Aimbot" and Aimbot or (featName == "ESP" and ESP or (featName == "TriggerBot" and TriggerBot or nil))
+            local module = featName == "Aimbot" and Aimbot or (featName == "ESP" and ESP or (featName == "TriggerBot" and TriggerBot or (featName == "Arrows" and Arrows or nil)))
             if module then
                 module.Enabled = not module.Enabled
                 Helpers.ShowNotification(featName .. " (Bind)", module.Enabled)
