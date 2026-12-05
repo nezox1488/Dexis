@@ -5,7 +5,7 @@ local LocalPlayer = Players.LocalPlayer
 
 local TriggerBot = {
     Enabled = false,
-    Delay = 700, -- мс
+    Delay = 700,
     WallCheck = true
 }
 
