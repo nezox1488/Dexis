@@ -322,6 +322,7 @@ end
 
 for i, col in ipairs(Columns) do BuildColumn(col, i) end
 
+-- Обработка нажатия колесика мыши (Middle Click) БЕЗ MouseButton3Click
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
     if gameProcessed or not IsMenuOpen then return end
     if input.UserInputType == Enum.UserInputType.MouseButton3 then
@@ -358,7 +359,6 @@ end)
 
 local function SetMenu(open)
     IsMenuOpen = open
-    print("[DexisDLC] Menu Toggled: " .. tostring(open))
     Helpers.PlayToggleSound(open)
     if open then
         MainFrame.Visible = true
@@ -385,10 +385,7 @@ end
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
     if Unloaded then return end
     if input.UserInputType ~= Enum.UserInputType.Keyboard or gameProcessed then return end
-    
-    -- Попробуй RightShift, RightControl, Insert или F1
-    if input.KeyCode == Enum.KeyCode.RightShift or input.KeyCode == Enum.KeyCode.RightControl 
-    or input.KeyCode == Enum.KeyCode.Insert or input.KeyCode == Enum.KeyCode.F1 then
+    if input.KeyCode == Enum.KeyCode.RightShift or input.KeyCode == Enum.KeyCode.RightControl then
         SetMenu(not IsMenuOpen)
     end
     
