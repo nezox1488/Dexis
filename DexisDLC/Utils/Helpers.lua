@@ -35,7 +35,7 @@ function Helpers.ShowNotification(message, isEnabled)
 
     local frame = Instance.new("Frame")
     frame.Size = UDim2.new(0, 280, 0, 40)
-    frame.Position = UDim2.new(1, -20, 1, 60)
+    frame.Position = UDim2.new(1, -20, 1, 60) -- Выезжает снизу
     frame.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
     frame.BackgroundTransparency = 0.15
     frame.BorderSizePixel = 0
@@ -71,6 +71,11 @@ function Helpers.ShowNotification(message, isEnabled)
         }):Play()
         task.delay(0.3, function() gui:Destroy() end)
     end)
+end
+
+-- Новая функция для твоих скриптов
+function Helpers.Notify(title, text, isEnabled)
+    Helpers.ShowNotification(title .. " | " .. text, isEnabled)
 end
 
 return Helpers
