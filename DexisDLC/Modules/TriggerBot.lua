@@ -47,7 +47,6 @@ RunService.RenderStepped:Connect(function()
             if TriggerBot.WallCheck and head and not isVisible(head) then return end
             
             lastShot = tick()
-            -- Эмуляция нажатия ЛКМ
             local vim = game:GetService("VirtualInputManager")
             vim:SendMouseButtonEvent(mouse.X, mouse.Y, 0, true, game, 1)
             task.wait(0.05)
