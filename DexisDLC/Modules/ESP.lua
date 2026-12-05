@@ -11,8 +11,16 @@ local function isEnemy(player)
     return player.Team.Name == "PACT" or player.Team.Name == "Zombies"
 end
 
-local function create(player)
-    if ESP.Boxes[player] then return end
+local function removeESP(player)
+    if ESP.Boxes[player] then
+        ESP.Boxes[player].box:Remove()
+        ESP.Boxes[player].name:Remove()
+        ESP.Boxes[player] = nil
+    end
+end
+
+local function createESP(player)
+    if player == LocalPlayer or ESP.Boxes[player] then return end
     local box = Drawing.new("Square")
     box.Color = Color3.fromRGB(255, 60, 60)
     box.Thickness = 1
@@ -29,38 +37,59 @@ local function create(player)
     ESP.Boxes[player] = { box = box, name = name }
 end
 
+-- Слушатели для очистки
+Players.PlayerAdded:Connect(createESP)
+Players.PlayerRemoving:Connect(removeESP)
+for _, player in ipairs(Players:GetPlayers()) do createESP(player) end
+
 RunService.RenderStepped:Connect(function()
-    for _, player in ipairs(Players:GetPlayers()) do
-        if isEnemy(player) then
-            create(player)
-            local drawings = ESP.Boxes[player]
-            if not drawings then continue end
-            local char = player.Character
-            local hum = char and char:FindFirstChildOfClass("Humanoid")
-            if ESP.Enabled and char and hum and hum.Health > 0 then
-                local hrp = char:FindFirstChild("HumanoidRootPart")
-                local head = char:FindFirstChild("Head")
-                if hrp and head then
-                    local rootPos, onScreen = Camera:WorldToViewportPoint(hrp.Position)
-                    local headPos = Camera:WorldToViewportPoint(head.Position + Vector3.new(0, 0.5, 0))
-                    if onScreen then
-                        local height = math.abs(rootPos.Y - headPos.Y) * 1.5
-                        local width = height / 2
-                        drawings.box.Size = Vector2.new(width, height)
-                        drawings.box.Position = Vector2.new(rootPos.X - width / 2, headPos.Y)
-                        drawings.box.Visible = true
-                        drawings.name.Text = player.Name
-                        drawings.name.Position = Vector2.new(rootPos.X, headPos.Y - 16)
-                        drawings.name.Visible = true
-                    else
-                        drawings.box.Visible = false
-                        drawings.name.Visible = false
-                    end
+    if not ESP.Enabled then
+        for _, drawings in pairs(ESP.Boxes) do
+            drawings.box.Visible = false
+            drawings.name.Visible = false
+        end
+        return
+    end
+    
+    for player, drawings in pairs(ESP.Boxes) do
+        if not isEnemy(player) or not player.Character then
+            drawings.box.Visible = false
+            drawings.name.Visible = false
+            continue
+        end
+        
+        local char = player.Character
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        local hrp = char:FindFirstChild("HumanoidRootPart")
+        local head = char:FindFirstChild("Head")
+        
+        if hum and hum.Health > 0 and hrp and head then
+            local dist = (hrp.Position - Camera.CFrame.Position).Magnitude
+            if dist <= ESP.MaxDistance then
+                local rootPos, onScreen = Camera:WorldToViewportPoint(hrp.Position)
+                local headPos = Camera:WorldToViewportPoint(head.Position + Vector3.new(0, 0.5, 0))
+                
+                if onScreen then
+                    local height = math.abs(rootPos.Y - headPos.Y) * 1.5
+                    local width = height / 2
+                    drawings.box.Size = Vector2.new(width, height)
+                    drawings.box.Position = Vector2.new(rootPos.X - width / 2, headPos.Y)
+                    drawings.box.Visible = true
+                    
+                    drawings.name.Text = player.Name .. " [" .. math.floor(dist) .. "m]"
+                    drawings.name.Position = Vector2.new(rootPos.X, headPos.Y - 16)
+                    drawings.name.Visible = true
+                else
+                    drawings.box.Visible = false
+                    drawings.name.Visible = false
                 end
             else
                 drawings.box.Visible = false
                 drawings.name.Visible = false
             end
+        else
+            drawings.box.Visible = false
+            drawings.name.Visible = false
         end
     end
 end)
