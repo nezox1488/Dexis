@@ -73,7 +73,6 @@ function Helpers.ShowNotification(message, isEnabled)
     end)
 end
 
--- Новая функция для твоих скриптов
 function Helpers.Notify(title, text, isEnabled)
     Helpers.ShowNotification(title .. " | " .. text, isEnabled)
 end
