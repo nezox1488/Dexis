@@ -1,1 +1,59 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local Camera = workspace.CurrentCamera
+local LocalPlayer = Players.LocalPlayer
 
+local TriggerBot = {
+    Enabled = false,
+    Delay = 700, -- мс
+    WallCheck = true
+}
+
+local lastShot = 0
+
+local function isEnemy(player)
+    if player == LocalPlayer then return false end
+    if not player.Team then return false end
+    return player.Team.Name == "PACT" or player.Team.Name == "Zombies"
+end
+
+local function isVisible(targetPart)
+    local rayParams = RaycastParams.new()
+    rayParams.FilterType = Enum.RaycastFilterType.Exclude
+    rayParams.FilterDescendantsInstances = {LocalPlayer.Character, Camera}
+    local result = workspace:Raycast(Camera.CFrame.Position, targetPart.Position - Camera.CFrame.Position, rayParams)
+    if result then return result.Instance:IsDescendantOf(targetPart.Parent) end
+    return true
+end
+
+RunService.RenderStepped:Connect(function()
+    if not TriggerBot.Enabled then return end
+    if tick() - lastShot < (TriggerBot.Delay / 1000) then return end
+
+    local targetPos, onScreen = Camera:WorldToViewportPoint(Camera.CFrame.Position + Camera.CFrame.LookVector * 100)
+    if not onScreen then return end
+    
+    local mouse = game:GetService("UserInputService"):GetMouseLocation()
+    local ray = Camera:ViewportPointToRay(mouse.X, mouse.Y)
+    local rayParams = RaycastParams.new()
+    rayParams.FilterType = Enum.RaycastFilterType.Exclude
+    rayParams.FilterDescendantsInstances = {LocalPlayer.Character, Camera}
+    local result = workspace:Raycast(ray.Origin, ray.Direction * 1000, rayParams)
+    
+    if result and result.Instance then
+        local hitPlayer = Players:GetPlayerFromCharacter(result.Instance.Parent)
+        if hitPlayer and isEnemy(hitPlayer) then
+            local head = hitPlayer.Character:FindFirstChild("Head")
+            if TriggerBot.WallCheck and head and not isVisible(head) then return end
+            
+            lastShot = tick()
+            -- Эмуляция нажатия ЛКМ
+            local vim = game:GetService("VirtualInputManager")
+            vim:SendMouseButtonEvent(mouse.X, mouse.Y, 0, true, game, 1)
+            task.wait(0.05)
+            vim:SendMouseButtonEvent(mouse.X, mouse.Y, 0, false, game, 1)
+        end
+    end
+end)
+
+return TriggerBot
