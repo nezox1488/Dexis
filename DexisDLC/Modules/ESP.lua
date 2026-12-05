@@ -37,7 +37,6 @@ local function createESP(player)
     ESP.Boxes[player] = { box = box, name = name }
 end
 
--- Слушатели для очистки
 Players.PlayerAdded:Connect(createESP)
 Players.PlayerRemoving:Connect(removeESP)
 for _, player in ipairs(Players:GetPlayers()) do createESP(player) end
@@ -45,16 +44,20 @@ for _, player in ipairs(Players:GetPlayers()) do createESP(player) end
 RunService.RenderStepped:Connect(function()
     if not ESP.Enabled then
         for _, drawings in pairs(ESP.Boxes) do
-            drawings.box.Visible = false
-            drawings.name.Visible = false
+            if drawings.box.Visible then
+                drawings.box.Visible = false
+                drawings.name.Visible = false
+            end
         end
         return
     end
     
     for player, drawings in pairs(ESP.Boxes) do
         if not isEnemy(player) or not player.Character then
-            drawings.box.Visible = false
-            drawings.name.Visible = false
+            if drawings.box.Visible then
+                drawings.box.Visible = false
+                drawings.name.Visible = false
+            end
             continue
         end
         
@@ -66,10 +69,10 @@ RunService.RenderStepped:Connect(function()
         if hum and hum.Health > 0 and hrp and head then
             local dist = (hrp.Position - Camera.CFrame.Position).Magnitude
             if dist <= ESP.MaxDistance then
+                -- Оптимизация: сначала проверяем позицию, потом рисуем
                 local rootPos, onScreen = Camera:WorldToViewportPoint(hrp.Position)
-                local headPos = Camera:WorldToViewportPoint(head.Position + Vector3.new(0, 0.5, 0))
-                
                 if onScreen then
+                    local headPos = Camera:WorldToViewportPoint(head.Position + Vector3.new(0, 0.5, 0))
                     local height = math.abs(rootPos.Y - headPos.Y) * 1.5
                     local width = height / 2
                     drawings.box.Size = Vector2.new(width, height)
