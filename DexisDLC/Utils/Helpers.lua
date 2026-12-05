@@ -11,6 +11,8 @@ local ACCENT_COLOR = Color3.fromRGB(0, 200, 255)
 local SOUNDS = { ToggleOn = "rbxassetid://7249904928", ToggleOff = "rbxassetid://7249903719" }
 local SoundSystem = { Enabled = true, LastPlayTime = 0, SoundCooldown = 0.15 }
 
+local activeNotifications = {}
+
 function Helpers.PlayToggleSound(isOn)
     if not SoundSystem.Enabled then return end
     local t = tick()
@@ -31,11 +33,14 @@ function Helpers.ShowNotification(message, isEnabled)
     gui.Name = "DexisDLC_Notif"
     gui.ResetOnSpawn = false
     gui.DisplayOrder = 1000
+    gui.IgnoreGuiInset = true
     gui.Parent = CoreGui
 
     local frame = Instance.new("Frame")
     frame.Size = UDim2.new(0, 280, 0, 40)
-    frame.Position = UDim2.new(1, -20, 1, 60) -- Выезжает снизу
+    -- ИСПОЛЬЗУЕМ ANCHORPOINT, ЧТОБЫ НЕ УЛЕТАЛО ЗА ЭКРАН
+    frame.AnchorPoint = Vector2.new(1, 1)
+    frame.Position = UDim2.new(1, 20, 1, -20) -- Стартуем за правым краем
     frame.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
     frame.BackgroundTransparency = 0.15
     frame.BorderSizePixel = 0
@@ -62,14 +67,43 @@ function Helpers.ShowNotification(message, isEnabled)
     icon.Parent = frame
     Renderer.Corner(icon, 8)
 
-    TweenService:Create(frame, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-        {Position = UDim2.new(1, -20, 1, -60)}):Play()
+    table.insert(activeNotifications, frame)
 
-    task.delay(2, function()
-        TweenService:Create(frame, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-            Position = UDim2.new(1, -20, 1, 60), BackgroundTransparency = 1
-        }):Play()
-        task.delay(0.3, function() gui:Destroy() end)
+    local function updatePositions()
+        for i, f in ipairs(activeNotifications) do
+            if f and f.Parent then
+                -- Сдвигаем вверх на 45 пикселей для каждого следующего
+                local targetY = 1, -20 - ((i - 1) * 45)
+                TweenService:Create(f, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                    Position = UDim2.new(1, -20, targetY)
+                }):Play()
+            end
+        end
+    end
+
+    -- Вылетаем
+    TweenService:Create(frame, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+        {Position = UDim2.new(1, -20, 1, -20)}):Play()
+    
+    updatePositions()
+
+    task.delay(2.5, function()
+        if frame and frame.Parent then
+            TweenService:Create(frame, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+                Position = UDim2.new(1, 20, 1, -20), BackgroundTransparency = 1
+            }):Play()
+            
+            task.delay(0.3, function() 
+                gui:Destroy() 
+                for i, f in ipairs(activeNotifications) do
+                    if f == frame then
+                        table.remove(activeNotifications, i)
+                        break
+                    end
+                end
+                updatePositions()
+            end)
+        end
     end)
 end
 
