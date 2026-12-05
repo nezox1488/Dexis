@@ -41,7 +41,6 @@ RunService.RenderStepped:Connect(function()
     rayParams.FilterType = Enum.RaycastFilterType.Exclude
     rayParams.FilterDescendantsInstances = {LocalPlayer.Character, Camera}
     
-    -- Один Raycast за кадр
     local result = workspace:Raycast(ray.Origin, ray.Direction * 1000, rayParams)
     
     if result and result.Instance then
@@ -53,16 +52,14 @@ RunService.RenderStepped:Connect(function()
                 if not isVisible(head) then return end
             end
             
-            -- Обновляем время выстрела и ставим флаг
             lastShot = tick()
             isShooting = true
             
-            -- Стреляем через task.spawn, чтобы не вешать RenderStepped
+            -- Используем mouse1click() вместо VirtualInputManager (не вызывает зависаний)
             task.spawn(function()
-                local vim = game:GetService("VirtualInputManager")
-                vim:SendMouseButtonEvent(mouse.X, mouse.Y, 0, true, game, 1)
-                task.wait(0.05)
-                vim:SendMouseButtonEvent(mouse.X, mouse.Y, 0, false, game, 1)
+                pcall(function() mouse1click() end) -- Нажимаем ЛКМ
+                task.wait(0.05) -- Ждем 50 мс
+                pcall(function() mouse1release() end) -- Отпускаем (если исполнитель требует)
                 isShooting = false
             end)
         end
