@@ -12,7 +12,6 @@ local Menu = {}
 local IsMenuOpen = false
 local Unloaded = false
 
--- ==================== СТИЛЬ DEXISDLC ====================
 local ACCENT_COLOR = Color3.fromRGB(0, 200, 255)
 local BACKGROUND_COLOR = Color3.fromRGB(18, 18, 24)
 local MAIN_COLOR = Color3.fromRGB(30, 30, 40)
@@ -20,13 +19,12 @@ local ROW_COLOR = Color3.fromRGB(40, 40, 52)
 local BORDER_COLOR = Color3.fromRGB(0, 150, 255)
 local COLUMN_TRANSP = 0.05
 
--- ==================== МЕНЮ ====================
 local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "DexisDLC"
 ScreenGui.ResetOnSpawn = false
 ScreenGui.IgnoreGuiInset = true
 ScreenGui.DisplayOrder = 999
-ScreenGui.Parent = CoreGui
+ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
 
 local MainFrame = Instance.new("Frame")
 MainFrame.Size = UDim2.new(0, 1300, 0, 600)
@@ -46,30 +44,8 @@ local Columns = {
 local ColumnWindows = {}
 local FeatureToggles = {}
 local BIND_SETTINGS = {}
-local ActiveSettingsFrame, ActiveSettingsFeature = nil, nil
+local ActiveSettingsFrame = nil
 local ListeningBind = false
-
-local function MakeDraggable(frame, handle)
-    local dragging, dragStart, startPos
-    handle.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-            dragging = true
-            dragStart = input.Position
-            startPos = frame.Position
-        end
-    end)
-    handle.InputEnded:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-            dragging = false
-        end
-    end)
-    UserInputService.InputChanged:Connect(function(input)
-        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
-            local delta = input.Position - dragStart
-            frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
-        end
-    end)
-end
 
 local function CalculateFixedHeight(columnData)
     return 45 + 48 * #columnData.Features + 8 * (#columnData.Features - 1) + 12
@@ -318,7 +294,7 @@ end
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
     if Unloaded or ListeningBind then return end
     if input.UserInputType ~= Enum.UserInputType.Keyboard or gameProcessed then return end
-    if input.KeyCode == Enum.KeyCode.RightShift then
+    if input.KeyCode == Enum.KeyCode.RightShift or input.KeyCode == Enum.KeyCode.RightControl then
         SetMenu(not IsMenuOpen)
     end
 end)
