@@ -1,3 +1,4 @@
+-- DexisDLC/Start.lua
 local GitHubBase = "https://raw.githubusercontent.com/nezox1488/Dexis/main/DexisDLC/"
 local Modules = {
     "Render/Renderer.lua",
@@ -11,11 +12,24 @@ local Loaded = {}
 for _, path in ipairs(Modules) do
     local url = GitHubBase .. path
     local success, response = pcall(function() return game:HttpGet(url) end)
-    if not success then warn("[DexisDLC] Ошибка: " .. path) continue end
+    
+    if not success then 
+        warn("[DexisDLC] Ошибка загрузки: " .. path) 
+        continue 
+    end
+    
     local func, err = loadstring(response)
-    if not func then warn("[DexisDLC] Ошибка компиляции: " .. path) continue end
+    if not func then 
+        warn("[DexisDLC] Ошибка компиляции: " .. path .. " | " .. tostring(err)) 
+        continue 
+    end
+    
     local ok, result = pcall(func)
-    if not ok then warn("[DexisDLC] Ошибка выполнения: " .. path .. " | " .. tostring(result)) continue end
+    if not ok then 
+        warn("[DexisDLC] Ошибка выполнения: " .. path .. " | " .. tostring(result)) 
+        continue 
+    end
+    
     Loaded[path] = result
     print("[DexisDLC] Загружено: " .. path)
 end
