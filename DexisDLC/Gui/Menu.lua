@@ -174,7 +174,7 @@ local function BuildFeature(fc, featureName)
     bindBox.Position = UDim2.new(1, -85, 0.5, -10)
     bindBox.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
     bindBox.Text = ""
-    bindBox.Visible = false -- По умолчанию скрыт, пока не нажмут колесико
+    bindBox.Visible = false 
     Renderer.Corner(bindBox, 4)
     Renderer.Stroke(bindBox, Color3.fromRGB(80, 80, 90), 1, 0)
 
@@ -233,7 +233,6 @@ local function BuildFeature(fc, featureName)
         end
     end)
 
-    -- Открытие настроек по ПКМ
     btn.MouseButton2Click:Connect(function()
         if ActiveExpandedFeature == featureName then
             isSettingsOpen = false
@@ -280,13 +279,11 @@ local function BuildFeature(fc, featureName)
         end
     end)
 
-    -- Колесико мыши (ПКМ-клик) — активация бинда
     btn.MouseButton3Click:Connect(function()
         bindBox.Visible = not bindBox.Visible
         if bindBox.Visible then
             bindBox.Text = "?"
             bindText.Text = ""
-            -- Ждем нажатия клавиши
             local conn
             conn = UserInputService.InputBegan:Connect(function(input, processed)
                 if processed then return end
@@ -375,7 +372,6 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
     if input.KeyCode == Enum.KeyCode.RightShift or input.KeyCode == Enum.KeyCode.RightControl then
         SetMenu(not IsMenuOpen)
     end
-    -- Активация модуля через бинд
     for featName, keyCode in pairs(BindListeners) do
         if input.KeyCode == keyCode then
             local module = featName == "Aimbot" and Aimbot or (featName == "ESP" and ESP or (featName == "TriggerBot" and TriggerBot or nil))
@@ -387,8 +383,7 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
                     if f then container = f break end
                 end
                 if container then
-                    local st = container:FindFirstChild("TextButton"):FindFirstChild("TextLabel", true) -- Упрощенно
-                    -- (логика обновления UI при бинде)
+                    local st = container:FindFirstChild("TextButton"):FindFirstChild("TextLabel", true)
                 end
                 Helpers.ShowNotification(featName .. " (Bind)", module.Enabled)
             end
