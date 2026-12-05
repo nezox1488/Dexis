@@ -1,4 +1,4 @@
-local GitHubBase = "https://raw.githubusercontent.com/ТВОЙ_НИК/DexisDLC/main/"
+local GitHubBase = "https://raw.githubusercontent.com/nezox1488/Dexis/main/DexisDLC/"
 local Modules = {
     "Render/Renderer.lua",
     "Utils/Helpers.lua",
