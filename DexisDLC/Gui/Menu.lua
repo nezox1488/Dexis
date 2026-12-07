@@ -14,11 +14,14 @@ local Menu = {}
 local IsMenuOpen = false
 local Unloaded = false
 
-local ACCENT_COLOR = Color3.fromRGB(0, 200, 255)
-local BACKGROUND_COLOR = Color3.fromRGB(18, 18, 24)
-local MAIN_COLOR = Color3.fromRGB(30, 30, 40)
-local ROW_COLOR = Color3.fromRGB(40, 40, 52)
-local BORDER_COLOR = Color3.fromRGB(0, 150, 255)
+-- Цветовая палитра как на скриншоте (темный фон, красный акцент)
+local ACCENT_COLOR = Color3.fromRGB(200, 40, 40) -- Темно-красный
+local ACCENT_LIGHT = Color3.fromRGB(230, 60, 60)
+local BACKGROUND_COLOR = Color3.fromRGB(20, 20, 22) -- Очень темный
+local SIDEBAR_COLOR = Color3.fromRGB(30, 30, 33)
+local ROW_COLOR = Color3.fromRGB(40, 40, 45)
+local TEXT_COLOR = Color3.fromRGB(200, 200, 200)
+local BORDER_COLOR = Color3.fromRGB(60, 60, 65)
 
 local ScreenGui = Instance.new("ScreenGui")
 ScreenGui.Name = "DexisDLC"
@@ -27,58 +30,92 @@ ScreenGui.IgnoreGuiInset = true
 ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
 
 local MainFrame = Instance.new("Frame")
-MainFrame.Size = UDim2.new(0, 950, 0, 600)
+MainFrame.Size = UDim2.new(0, 850, 0, 550)
 MainFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
 MainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
-MainFrame.BackgroundTransparency = 1
+MainFrame.BackgroundColor3 = BACKGROUND_COLOR
+MainFrame.BorderSizePixel = 0
 MainFrame.Visible = false
 MainFrame.Parent = ScreenGui
+Renderer.Corner(MainFrame, 8)
+Renderer.Stroke(MainFrame, BORDER_COLOR, 1, 0)
 
-local Columns = {
+-- Левая панель (Sidebar)
+local Sidebar = Instance.new("Frame", MainFrame)
+Sidebar.Size = UDim2.new(0, 200, 1, 0)
+Sidebar.BackgroundColor3 = SIDEBAR_COLOR
+Sidebar.BorderSizePixel = 0
+Renderer.Corner(Sidebar, 8)
+
+local SidebarTitle = Instance.new("TextLabel", Sidebar)
+SidebarTitle.Size = UDim2.new(1, -20, 0, 50)
+SidebarTitle.Position = UDim2.new(0, 10, 0, 10)
+SidebarTitle.BackgroundTransparency = 1
+SidebarTitle.Text = "DexisDLC"
+SidebarTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+SidebarTitle.Font = Enum.Font.GothamBold
+SidebarTitle.TextSize = 20
+SidebarTitle.TextXAlignment = Enum.TextXAlignment.Left
+SidebarTitle.Parent = Sidebar
+
+-- Функция создания кнопок в Sidebar
+local ActiveCategory = "Combat"
+local CategoryButtons = {}
+local CategoryContents = {}
+
+local Categories = {
     { Name = "Combat", Features = {"Aimbot", "TriggerBot"} },
     { Name = "Visuals", Features = {"ESP", "Arrows"} },
     { Name = "Misc", Features = {"Unload"} }
 }
 
-local ColumnFrames = {}
-local ActiveExpandedFeature = nil
-local BindListeners = {}
-local FeatureButtons = {}
+-- Правая часть (Контент)
+local ContentFrame = Instance.new("Frame", MainFrame)
+ContentFrame.Size = UDim2.new(1, -200, 1, 0)
+ContentFrame.Position = UDim2.new(0, 200, 0, 0)
+ContentFrame.BackgroundTransparency = 1
 
+-- Верхняя панель вкладок
+local TopBar = Instance.new("Frame", ContentFrame)
+TopBar.Size = UDim2.new(1, -20, 0, 40)
+TopBar.Position = UDim2.new(0, 10, 0, 10)
+TopBar.BackgroundTransparency = 1
+
+-- Функция создания чекбокса в стиле Dota
 local function CreateCheckbox(parent, label, currentValue, callback)
     local frame = Instance.new("Frame", parent)
-    frame.Size = UDim2.new(1, -10, 0, 26)
+    frame.Size = UDim2.new(1, -20, 0, 36)
     frame.BackgroundColor3 = ROW_COLOR
-    frame.BackgroundTransparency = 0.5
+    frame.BackgroundTransparency = 0
+    frame.BorderSizePixel = 0
     Renderer.Corner(frame, 4)
-    
-    local pad = Instance.new("UIPadding", frame)
-    pad.PaddingLeft = UDim.new(0, 6)
+
+    local indicator = Instance.new("Frame", frame)
+    indicator.Size = UDim2.new(0, 4, 1, 0)
+    indicator.BackgroundColor3 = currentValue and ACCENT_COLOR or Color3.fromRGB(60, 60, 60)
+    indicator.BorderSizePixel = 0
+    Renderer.Corner(indicator, 4)
+    indicator.Parent = frame
 
     local text = Instance.new("TextLabel", frame)
-    text.Size = UDim2.new(1, -35, 1, 0)
+    text.Size = UDim2.new(1, -50, 1, 0)
+    text.Position = UDim2.new(0, 15, 0, 0)
     text.BackgroundTransparency = 1
     text.Text = label
-    text.TextColor3 = Color3.fromRGB(200, 200, 210)
+    text.TextColor3 = currentValue and Color3.fromRGB(255, 255, 255) or TEXT_COLOR
     text.Font = Enum.Font.Gotham
-    text.TextSize = 12
+    text.TextSize = 13
     text.TextXAlignment = Enum.TextXAlignment.Left
 
-    local box = Instance.new("Frame", frame)
-    box.Size = UDim2.new(0, 16, 0, 16)
-    box.Position = UDim2.new(1, -22, 0.5, -8)
-    box.BackgroundColor3 = currentValue and ACCENT_COLOR or Color3.fromRGB(50, 50, 60)
-    box.BorderSizePixel = 0
-    Renderer.Corner(box, 4)
-
-    local check = Instance.new("TextLabel", box)
-    check.Size = UDim2.new(1, 0, 1, 0)
-    check.BackgroundTransparency = 1
-    check.Text = "✓"
+    local check = Instance.new("TextLabel", frame)
+    check.Size = UDim2.new(0, 20, 0, 20)
+    check.Position = UDim2.new(1, -30, 0.5, -10)
+    check.BackgroundColor3 = currentValue and ACCENT_COLOR or Color3.fromRGB(50, 50, 55)
+    check.Text = currentValue and "✓" or ""
     check.TextColor3 = Color3.fromRGB(255, 255, 255)
     check.Font = Enum.Font.GothamBold
     check.TextSize = 12
-    check.Visible = currentValue
+    Renderer.Corner(check, 4)
 
     local btn = Instance.new("TextButton", frame)
     btn.Size = UDim2.new(1, 0, 1, 0)
@@ -86,30 +123,47 @@ local function CreateCheckbox(parent, label, currentValue, callback)
     btn.Text = ""
     btn.MouseButton1Click:Connect(function()
         currentValue = not currentValue
-        box.BackgroundColor3 = currentValue and ACCENT_COLOR or Color3.fromRGB(50, 50, 60)
-        check.Visible = currentValue
+        indicator.BackgroundColor3 = currentValue and ACCENT_COLOR or Color3.fromRGB(60, 60, 60)
+        text.TextColor3 = currentValue and Color3.fromRGB(255, 255, 255) or TEXT_COLOR
+        check.BackgroundColor3 = currentValue and ACCENT_COLOR or Color3.fromRGB(50, 50, 55)
+        check.Text = currentValue and "✓" or ""
         callback(currentValue)
     end)
 end
 
+-- Функция создания слайдера в стиле Dota
 local function CreateSlider(parent, label, min, max, current, callback)
     local frame = Instance.new("Frame", parent)
-    frame.Size = UDim2.new(1, -10, 0, 35)
-    frame.BackgroundTransparency = 1
+    frame.Size = UDim2.new(1, -20, 0, 50)
+    frame.BackgroundColor3 = ROW_COLOR
+    frame.BackgroundTransparency = 0
+    frame.BorderSizePixel = 0
+    Renderer.Corner(frame, 4)
 
     local text = Instance.new("TextLabel", frame)
-    text.Size = UDim2.new(1, 0, 0, 16)
+    text.Size = UDim2.new(1, -20, 0, 20)
+    text.Position = UDim2.new(0, 10, 0, 5)
     text.BackgroundTransparency = 1
-    text.Text = label .. ": " .. current
-    text.TextColor3 = Color3.fromRGB(200, 200, 210)
+    text.Text = label
+    text.TextColor3 = TEXT_COLOR
     text.Font = Enum.Font.Gotham
-    text.TextSize = 12
+    text.TextSize = 13
     text.TextXAlignment = Enum.TextXAlignment.Left
 
+    local valueText = Instance.new("TextLabel", frame)
+    valueText.Size = UDim2.new(0, 50, 0, 20)
+    valueText.Position = UDim2.new(1, -60, 0, 5)
+    valueText.BackgroundTransparency = 1
+    valueText.Text = tostring(current)
+    valueText.TextColor3 = ACCENT_LIGHT
+    valueText.Font = Enum.Font.GothamBold
+    valueText.TextSize = 13
+    valueText.TextXAlignment = Enum.TextXAlignment.Right
+
     local track = Instance.new("Frame", frame)
-    track.Size = UDim2.new(1, 0, 0, 6)
-    track.Position = UDim2.new(0, 0, 0, 20)
-    track.BackgroundColor3 = Color3.fromRGB(50, 50, 60)
+    track.Size = UDim2.new(1, -20, 0, 6)
+    track.Position = UDim2.new(0, 10, 0, 30)
+    track.BackgroundColor3 = Color3.fromRGB(50, 50, 55)
     Renderer.Corner(track, 3)
 
     local fill = Instance.new("Frame", track)
@@ -120,10 +174,8 @@ local function CreateSlider(parent, label, min, max, current, callback)
     local thumb = Instance.new("Frame", track)
     thumb.Size = UDim2.new(0, 14, 0, 14)
     thumb.Position = UDim2.new((current - min) / (max - min), -7, 0.5, -7)
-    thumb.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
-    thumb.BorderSizePixel = 0
+    thumb.BackgroundColor3 = Color3.fromRGB(240, 240, 240)
     Renderer.Corner(thumb, 7)
-    Renderer.Stroke(thumb, ACCENT_COLOR, 2, 0)
 
     local dragging = false
     track.InputBegan:Connect(function(input) 
@@ -138,283 +190,172 @@ local function CreateSlider(parent, label, min, max, current, callback)
             local val = math.floor(min + rel * (max - min))
             fill.Size = UDim2.new(rel, 0, 1, 0)
             thumb.Position = UDim2.new(rel, -7, 0.5, -7)
-            text.Text = label .. ": " .. val
+            valueText.Text = tostring(val)
             callback(val)
         end
     end)
 end
 
-local function BuildFeature(fc, featureName)
-    local container = Instance.new("Frame", fc)
-    container.Size = UDim2.new(1, 0, 0, 40)
-    container.BackgroundTransparency = 1
-    container.Name = featureName
-
-    local btn = Instance.new("TextButton", container)
-    btn.Size = UDim2.new(1, 0, 0, 40)
-    btn.BackgroundColor3 = ROW_COLOR
-    btn.BackgroundTransparency = 0.1
-    btn.Text = ""
-    Renderer.Corner(btn, 6)
-    Renderer.Stroke(btn, BORDER_COLOR, 1, 0.5)
-    FeatureButtons[featureName] = btn
-
-    local nameT = Instance.new("TextLabel", btn)
-    nameT.Size = UDim2.new(0.5, 0, 1, 0)
-    nameT.Position = UDim2.new(0, 10, 0, 0)
-    nameT.BackgroundTransparency = 1
-    nameT.Text = featureName
-    nameT.TextColor3 = Color3.fromRGB(220, 220, 230)
-    nameT.Font = Enum.Font.GothamBold
-    nameT.TextSize = 13
-    nameT.TextXAlignment = Enum.TextXAlignment.Left
-
-    local bindBox = Instance.new("TextButton", btn)
-    bindBox.Size = UDim2.new(0, 20, 0, 20)
-    bindBox.Position = UDim2.new(1, -85, 0.5, -10)
-    bindBox.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
-    bindBox.Text = ""
-    bindBox.Visible = false
-    Renderer.Corner(bindBox, 4)
-    Renderer.Stroke(bindBox, Color3.fromRGB(80, 80, 90), 1, 0)
-
-    local bindText = Instance.new("TextLabel", bindBox)
-    bindText.Size = UDim2.new(1, 0, 1, 0)
-    bindText.BackgroundTransparency = 1
-    bindText.Text = ""
-    bindText.TextColor3 = Color3.fromRGB(255, 255, 255)
-    bindText.Font = Enum.Font.GothamBold
-    bindText.TextSize = 11
-
-    local status = Instance.new("TextLabel", btn)
-    status.Size = UDim2.new(0.3, 0, 1, 0)
-    status.Position = UDim2.new(0.7, -10, 0, 0)
-    status.BackgroundTransparency = 1
-    status.Text = "Off"
-    status.TextColor3 = Color3.fromRGB(120, 120, 130)
-    status.Font = Enum.Font.GothamBold
-    status.TextSize = 13
-    status.TextXAlignment = Enum.TextXAlignment.Right
-
-    local settingsFrame = Instance.new("Frame", container)
-    settingsFrame.Size = UDim2.new(1, 0, 0, 0)
-    settingsFrame.Position = UDim2.new(0, 0, 0, 42)
-    settingsFrame.BackgroundTransparency = 1
-    settingsFrame.ClipsDescendants = true
-    settingsFrame.Visible = false
-
-    local innerFrame = Instance.new("Frame", settingsFrame)
-    innerFrame.Size = UDim2.new(1, -10, 0, 0)
-    innerFrame.Position = UDim2.new(0, 5, 0, 0)
-    innerFrame.BackgroundColor3 = MAIN_COLOR
-    innerFrame.BackgroundTransparency = 0.3
-    Renderer.Corner(innerFrame, 6)
+-- Функция построения контента категории
+local function BuildCategoryContent(categoryName)
+    if CategoryContents[categoryName] then
+        CategoryContents[categoryName].Visible = true
+        return
+    end
     
-    local innerLayout = Instance.new("UIListLayout", innerFrame)
-    innerLayout.Padding = UDim.new(0, 6)
-    innerLayout.SortOrder = Enum.SortOrder.LayoutOrder
-    innerLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-
-    local pad = Instance.new("UIPadding", innerFrame)
-    pad.PaddingTop = UDim.new(0, 6)
-    pad.PaddingBottom = UDim.new(0, 6)
-
-    local isSettingsOpen = false
-
-    btn.MouseButton1Click:Connect(function()
-        if featureName == "Unload" then Menu.Unload() return end
-        local module = featureName == "Aimbot" and Aimbot or (featureName == "ESP" and ESP or (featureName == "TriggerBot" and TriggerBot or (featureName == "Arrows" and Arrows or nil)))
-        if module then
-            module.Enabled = not module.Enabled
-            status.Text = module.Enabled and "On" or "Off"
-            status.TextColor3 = module.Enabled and ACCENT_COLOR or Color3.fromRGB(120, 120, 130)
-            Helpers.PlayToggleSound(module.Enabled)
-            Helpers.ShowNotification(featureName, module.Enabled)
-        end
-    end)
-
-    btn.MouseButton2Click:Connect(function()
-        if ActiveExpandedFeature == featureName then
-            isSettingsOpen = false
-            ActiveExpandedFeature = nil
-            TweenService:Create(settingsFrame, TweenInfo.new(0.25, Enum.EasingStyle.Quad), {Size = UDim2.new(1, 0, 0, 0)}):Play()
-            TweenService:Create(container, TweenInfo.new(0.25, Enum.EasingStyle.Quad), {Size = UDim2.new(1, 0, 0, 40)}):Play()
-            task.delay(0.25, function() if not isSettingsOpen then settingsFrame.Visible = false end end)
-        else
-            if ActiveExpandedFeature then
-                local prev = fc:FindFirstChild(ActiveExpandedFeature)
-                if prev then
-                    local pFrame = prev:FindFirstChildWhichIsA("Frame")
-                    if pFrame then
-                        pFrame.Visible = false
-                        TweenService:Create(pFrame, TweenInfo.new(0.2), {Size = UDim2.new(1, 0, 0, 0)}):Play()
-                        TweenService:Create(prev, TweenInfo.new(0.2), {Size = UDim2.new(1, 0, 0, 40)}):Play()
-                    end
-                end
-            end
-            
-            ActiveExpandedFeature = featureName
-            isSettingsOpen = true
-            settingsFrame.Visible = true
-            
-            innerFrame:ClearAllChildren()
-            local layout = Instance.new("UIListLayout", innerFrame)
-            layout.Padding = UDim.new(0, 6)
-            layout.SortOrder = Enum.SortOrder.LayoutOrder
-            
-            local itemHeight = 0
-            
-            if featureName == "Aimbot" then
-                CreateCheckbox(innerFrame, "Wall Check", Aimbot.WallCheck, function(v) Aimbot.WallCheck = v end)
-                CreateSlider(innerFrame, "FOV", 50, 800, Aimbot.FOV, function(v) Aimbot.FOV = v end)
-                CreateSlider(innerFrame, "Distance", 100, 2000, Aimbot.MaxDistance, function(v) Aimbot.MaxDistance = v end)
-                itemHeight = 26 + 35 + 35 + 12
-            elseif featureName == "TriggerBot" then
-                CreateCheckbox(innerFrame, "Стрелять только если видно", TriggerBot.WallCheck, function(v) TriggerBot.WallCheck = v end)
-                CreateSlider(innerFrame, "Задержка (мс)", 100, 2000, TriggerBot.Delay, function(v) TriggerBot.Delay = v end)
-                itemHeight = 26 + 35 + 12
-            elseif featureName == "ESP" then
-                CreateCheckbox(innerFrame, "Box", ESP.ShowBox, function(v) ESP.ShowBox = v end)
-                CreateCheckbox(innerFrame, "Health Bar", ESP.ShowHealth, function(v) ESP.ShowHealth = v end)
-                CreateCheckbox(innerFrame, "Skeleton", ESP.ShowSkeleton, function(v) ESP.ShowSkeleton = v end)
-                CreateCheckbox(innerFrame, "Chams", ESP.ShowChams, function(v) ESP.ShowChams = v end)
-                CreateCheckbox(innerFrame, "Glow", ESP.ShowGlow, function(v) ESP.ShowGlow = v end)
-                CreateSlider(innerFrame, "Max Distance", 100, 2000, ESP.MaxDistance, function(v) ESP.MaxDistance = v end)
-                itemHeight = (26 * 5) + 35 + 36
-            elseif featureName == "Arrows" then
-                CreateSlider(innerFrame, "Radius", 40, 300, Arrows.Radius, function(v) Arrows.Radius = v end)
-                CreateSlider(innerFrame, "Size", 8, 64, Arrows.Size, function(v) Arrows.Size = v end)
-                CreateSlider(innerFrame, "Max Dist", 100, 5000, Arrows.MaxDist, function(v) Arrows.MaxDist = v end)
-                CreateSlider(innerFrame, "Anim Speed", 1, 8, Arrows.AnimSpeed, function(v) Arrows.AnimSpeed = v end)
-                itemHeight = (35 * 4) + 24
-            end
-
-            local targetHeight = itemHeight + 12
-            TweenService:Create(settingsFrame, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Size = UDim2.new(1, 0, 0, targetHeight)}):Play()
-            TweenService:Create(container, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Size = UDim2.new(1, 0, 0, 40 + targetHeight)}):Play()
-        end
-    end)
-end
-
-local function BuildColumn(columnData, index)
-    local colFrame = Instance.new("Frame", MainFrame)
-    colFrame.Size = UDim2.new(0, 280, 0, 580)
-    colFrame.Position = UDim2.new(0, 15 + (index - 1) * 300, 0, 10)
-    colFrame.BackgroundColor3 = BACKGROUND_COLOR
-    colFrame.BackgroundTransparency = 0.1
-    colFrame.Visible = false
-    Renderer.Corner(colFrame, 10)
-    Renderer.Stroke(colFrame, BORDER_COLOR, 1, 0.3)
-
-    local title = Instance.new("TextLabel", colFrame)
-    title.Size = UDim2.new(1, -20, 0, 35)
-    title.Position = UDim2.new(0, 10, 0, 5)
-    title.BackgroundTransparency = 1
-    title.Text = columnData.Name
-    title.TextColor3 = ACCENT_COLOR
-    title.Font = Enum.Font.GothamBlack
-    title.TextSize = 15
-    title.TextXAlignment = Enum.TextXAlignment.Left
-
-    local scroll = Instance.new("ScrollingFrame", colFrame)
-    scroll.Size = UDim2.new(1, -10, 1, -50)
-    scroll.Position = UDim2.new(0, 5, 0, 40)
+    local scroll = Instance.new("ScrollingFrame", ContentFrame)
+    scroll.Size = UDim2.new(1, -20, 1, -60)
+    scroll.Position = UDim2.new(0, 10, 0, 50)
     scroll.BackgroundTransparency = 1
     scroll.BorderSizePixel = 0
-    scroll.ScrollBarThickness = 3
+    scroll.ScrollBarThickness = 2
     scroll.ScrollBarImageColor3 = ACCENT_COLOR
     scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
     scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    CategoryContents[categoryName] = scroll
 
     local layout = Instance.new("UIListLayout", scroll)
     layout.Padding = UDim.new(0, 8)
     layout.SortOrder = Enum.SortOrder.LayoutOrder
 
-    for _, feat in ipairs(columnData.Features) do
-        BuildFeature(scroll, feat)
-    end
+    -- Пример заполнения для Combat
+    if categoryName == "Combat" then
+        local title = Instance.new("TextLabel", scroll)
+        title.Size = UDim2.new(1, -20, 0, 30)
+        title.BackgroundTransparency = 1
+        title.Text = "Combat Settings"
+        title.TextColor3 = Color3.fromRGB(255, 255, 255)
+        title.Font = Enum.Font.GothamBold
+        title.TextSize = 16
+        title.TextXAlignment = Enum.TextXAlignment.Left
 
-    ColumnFrames[columnData.Name] = colFrame
+        -- Aimbot
+        local aimbotHeader = Instance.new("TextLabel", scroll)
+        aimbotHeader.Size = UDim2.new(1, -20, 0, 25)
+        aimbotHeader.BackgroundTransparency = 1
+        aimbotHeader.Text = "Aimbot"
+        aimbotHeader.TextColor3 = ACCENT_LIGHT
+        aimbotHeader.Font = Enum.Font.GothamBold
+        aimbotHeader.TextSize = 14
+        aimbotHeader.TextXAlignment = Enum.TextXAlignment.Left
+
+        CreateCheckbox(scroll, "Wall Check", Aimbot.WallCheck, function(v) Aimbot.WallCheck = v end)
+        CreateSlider(scroll, "FOV", 50, 800, Aimbot.FOV, function(v) Aimbot.FOV = v end)
+        CreateSlider(scroll, "Distance", 100, 2000, Aimbot.MaxDistance, function(v) Aimbot.MaxDistance = v end)
+
+        -- TriggerBot
+        local triggerHeader = Instance.new("TextLabel", scroll)
+        triggerHeader.Size = UDim2.new(1, -20, 0, 25)
+        triggerHeader.BackgroundTransparency = 1
+        triggerHeader.Text = "TriggerBot"
+        triggerHeader.TextColor3 = ACCENT_LIGHT
+        triggerHeader.Font = Enum.Font.GothamBold
+        triggerHeader.TextSize = 14
+        triggerHeader.TextXAlignment = Enum.TextXAlignment.Left
+
+        CreateCheckbox(scroll, "Wall Check", TriggerBot.WallCheck, function(v) TriggerBot.WallCheck = v end)
+        CreateSlider(scroll, "Delay (ms)", 100, 2000, TriggerBot.Delay, function(v) TriggerBot.Delay = v end)
+    
+    elseif categoryName == "Visuals" then
+        -- ESP
+        local espHeader = Instance.new("TextLabel", scroll)
+        espHeader.Size = UDim2.new(1, -20, 0, 25)
+        espHeader.BackgroundTransparency = 1
+        espHeader.Text = "ESP Settings"
+        espHeader.TextColor3 = ACCENT_LIGHT
+        espHeader.Font = Enum.Font.GothamBold
+        espHeader.TextSize = 14
+        espHeader.TextXAlignment = Enum.TextXAlignment.Left
+
+        CreateCheckbox(scroll, "Show Box", ESP.ShowBox, function(v) ESP.ShowBox = v end)
+        CreateCheckbox(scroll, "Health Bar", ESP.ShowHealth, function(v) ESP.ShowHealth = v end)
+        CreateCheckbox(scroll, "Glow", ESP.ShowGlow, function(v) ESP.ShowGlow = v end)
+        CreateSlider(scroll, "Max Distance", 100, 2000, ESP.MaxDistance, function(v) ESP.MaxDistance = v end)
+
+        -- Arrows
+        local arrowsHeader = Instance.new("TextLabel", scroll)
+        arrowsHeader.Size = UDim2.new(1, -20, 0, 25)
+        arrowsHeader.BackgroundTransparency = 1
+        arrowsHeader.Text = "Arrows"
+        arrowsHeader.TextColor3 = ACCENT_LIGHT
+        arrowsHeader.Font = Enum.Font.GothamBold
+        arrowsHeader.TextSize = 14
+        arrowsHeader.TextXAlignment = Enum.TextXAlignment.Left
+
+        CreateSlider(scroll, "Radius", 40, 300, Arrows.Radius, function(v) Arrows.Radius = v end)
+        CreateSlider(scroll, "Size", 8, 64, Arrows.Size, function(v) Arrows.Size = v end)
+    end
 end
 
-for i, col in ipairs(Columns) do BuildColumn(col, i) end
+-- Инициализация вкладок
+for _, cat in ipairs(Categories) do
+    local btn = Instance.new("TextButton", Sidebar)
+    btn.Size = UDim2.new(1, -20, 0, 40)
+    btn.Position = UDim2.new(0, 10, 0, 60 + (#CategoryButtons * 45))
+    btn.BackgroundTransparency = 1
+    btn.Text = cat.Name
+    btn.TextColor3 = TEXT_COLOR
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 14
+    btn.TextXAlignment = Enum.TextXAlignment.Left
+    
+    -- Иконка (можно заменить на картинку)
+    local icon = Instance.new("TextLabel", btn)
+    icon.Size = UDim2.new(0, 20, 0, 20)
+    icon.Position = UDim2.new(0, 0, 0.5, -10)
+    icon.BackgroundColor3 = Color3.fromRGB(100, 100, 100) -- Заглушка
+    icon.Text = ""
+    Renderer.Corner(icon, 4)
 
-UserInputService.InputBegan:Connect(function(input, gameProcessed)
-    if gameProcessed or not IsMenuOpen then return end
-    if input.UserInputType == Enum.UserInputType.MouseButton3 then
-        local mouse = UserInputService:GetMouseLocation()
-        for featureName, btn in pairs(FeatureButtons) do
-            if mouse.X >= btn.AbsolutePosition.X and mouse.X <= btn.AbsolutePosition.X + btn.AbsoluteSize.X and
-               mouse.Y >= btn.AbsolutePosition.Y and mouse.Y <= btn.AbsolutePosition.Y + btn.AbsoluteSize.Y then
-                
-                local bindBox = btn:FindFirstChildWhichIsA("TextButton")
-                local bindText = bindBox and bindBox:FindFirstChildWhichIsA("TextLabel")
-                
-                if bindBox and bindText then
-                    bindBox.Visible = not bindBox.Visible
-                    if bindBox.Visible then
-                        bindBox.Text = "?"
-                        bindText.Text = ""
-                        local conn
-                        conn = UserInputService.InputBegan:Connect(function(keyInput, keyProcessed)
-                            if keyProcessed then return end
-                            if keyInput.UserInputType == Enum.UserInputType.Keyboard then
-                                bindText.Text = keyInput.KeyCode.Name:sub(1,1)
-                                bindBox.Text = ""
-                                BindListeners[featureName] = keyInput.KeyCode
-                                conn:Disconnect()
-                            end
-                        end)
-                    end
-                end
-                break
-            end
+    local labelPad = Instance.new("UIPadding", btn)
+    labelPad.PaddingLeft = UDim.new(0, 30)
+
+    btn.MouseButton1Click:Connect(function()
+        -- Сброс активной кнопки
+        for _, b in pairs(CategoryButtons) do
+            b.TextColor3 = TEXT_COLOR
+            b.BackgroundTransparency = 1
         end
-    end
-end)
+        btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+        
+        -- Скрываем все контенты
+        for _, content in pairs(CategoryContents) do
+            content.Visible = false
+        end
+        
+        -- Показываем выбранный
+        BuildCategoryContent(cat.Name)
+    end)
+    
+    table.insert(CategoryButtons, btn)
+end
 
+-- Открытие/Закрытие меню
 local function SetMenu(open)
     IsMenuOpen = open
     Helpers.PlayToggleSound(open)
     if open then
         MainFrame.Visible = true
-        Renderer.SetBlur(20)
-        for _, colFrame in pairs(ColumnFrames) do
-            colFrame.Visible = true
-            colFrame.Position = UDim2.new(colFrame.Position.X.Scale, colFrame.Position.X.Offset, 0, -20)
-            TweenService:Create(colFrame, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-                Position = UDim2.new(colFrame.Position.X.Scale, colFrame.Position.X.Offset, 0, 10), BackgroundTransparency = 0.1
-            }):Play()
-        end
+        Renderer.SetBlur(15)
+        -- Можно добавить анимацию открытия
     else
         Renderer.SetBlur(0)
-        for _, colFrame in pairs(ColumnFrames) do
-            TweenService:Create(colFrame, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-                Position = UDim2.new(colFrame.Position.X.Scale, colFrame.Position.X.Offset, 0, -20), BackgroundTransparency = 1
-            }):Play()
-            task.delay(0.25, function() if not IsMenuOpen then colFrame.Visible = false end end)
-        end
-        task.delay(0.3, function() if not IsMenuOpen then MainFrame.Visible = false end end)
+        MainFrame.Visible = false
     end
 end
 
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
     if Unloaded then return end
-    if input.UserInputType ~= Enum.UserInputType.Keyboard or gameProcessed then return end
-    if input.KeyCode == Enum.KeyCode.RightShift or input.KeyCode == Enum.KeyCode.RightControl then
-        SetMenu(not IsMenuOpen)
-    end
-    
-    for featName, keyCode in pairs(BindListeners) do
-        if input.KeyCode == keyCode then
-            local module = featName == "Aimbot" and Aimbot or (featName == "ESP" and ESP or (featName == "TriggerBot" and TriggerBot or (featName == "Arrows" and Arrows or nil)))
-            if module then
-                module.Enabled = not module.Enabled
-                Helpers.ShowNotification(featName .. " (Bind)", module.Enabled)
-            end
+    if input.UserInputType == Enum.UserInputType.Keyboard and not gameProcessed then
+        if input.KeyCode == Enum.KeyCode.RightShift or input.KeyCode == Enum.KeyCode.Insert then
+            SetMenu(not IsMenuOpen)
         end
     end
 end)
+
+-- Инициализация первого контента при запуске
+BuildCategoryContent("Combat")
+CategoryButtons[1].TextColor3 = Color3.fromRGB(255, 255, 255)
 
 function Menu.Unload()
     if Unloaded then return end
