@@ -18,6 +18,7 @@ local function isEnemy(player)
     return player.Team.Name == "PACT" or player.Team.Name == "Zombies"
 end
 
+-- Полная очистка Drawing и Highlight
 local function removeESP(player)
     if ESP.Boxes[player] then
         local d = ESP.Boxes[player]
@@ -37,7 +38,7 @@ local function createESP(player)
     if player == LocalPlayer or ESP.Boxes[player] then return end
     
     local skeletonLines = {}
-    for i = 1, 7 do
+    for i = 1, 5 do
         local line = Drawing.new("Line")
         line.Color = Color3.fromRGB(255, 255, 255)
         line.Thickness = 1
@@ -79,13 +80,12 @@ Players.PlayerAdded:Connect(createESP)
 Players.PlayerRemoving:Connect(removeESP)
 for _, p in ipairs(Players:GetPlayers()) do createESP(p) end
 
--- Оптимизация: используем Heartbeat вместо RenderStepped
-RunService.Heartbeat:Connect(function()
+RunService.RenderStepped:Connect(function()
     for player, d in pairs(ESP.Boxes) do
         local char = player.Character
         local hum = char and char:FindFirstChildOfClass("Humanoid")
         
-        -- Если выключено, мертв или не враг - скрываем
+        -- Если модуль выключен, игрок мертв или не враг — ПОЛНОСТЬЮ скрываем
         if not ESP.Enabled or not isEnemy(player) or not char or not hum or hum.Health <= 0 then
             if d.Box.Visible then
                 d.Box.Visible = false
@@ -111,6 +111,7 @@ RunService.Heartbeat:Connect(function()
                     local height = math.abs(rootPos.Y - headPos.Y) * 1.5
                     local width = height / 2
                     
+                    -- Отрисовка бокса
                     if ESP.ShowBox then
                         d.Box.Size = Vector2.new(width, height)
                         d.Box.Position = Vector2.new(rootPos.X - width / 2, headPos.Y)
@@ -119,6 +120,7 @@ RunService.Heartbeat:Connect(function()
                         d.Box.Visible = false
                     end
                     
+                    -- Отрисовка хп
                     if ESP.ShowHealth then
                         local hp = hum.Health / hum.MaxHealth
                         d.HealthBarBg.Size = Vector2.new(3, height)
@@ -133,11 +135,12 @@ RunService.Heartbeat:Connect(function()
                         d.HealthBarBg.Visible = false
                     end
 
+                    -- Ник и дистанция
                     d.Name.Text = player.Name .. " [" .. math.floor(dist) .. "m]"
                     d.Name.Position = Vector2.new(rootPos.X, headPos.Y - 16)
                     d.Name.Visible = true
 
-                    -- Skeleton
+                    -- Скелет
                     if ESP.ShowSkeleton then
                         local function getScreenPos(partName)
                             local part = char:FindFirstChild(partName)
@@ -167,6 +170,7 @@ RunService.Heartbeat:Connect(function()
                         for _, line in pairs(d.SkeletonLines) do line.Visible = false end
                     end
                     
+                    -- Глоу
                     if ESP.ShowGlow then
                         if not d.Glow then
                             d.Glow = Instance.new("Highlight")
@@ -181,6 +185,7 @@ RunService.Heartbeat:Connect(function()
                         if d.Glow then d.Glow.Enabled = false end
                     end
                 else
+                    -- Если не на экране, скрываем всё
                     d.Box.Visible = false
                     d.Name.Visible = false
                     d.HealthBar.Visible = false
@@ -188,6 +193,14 @@ RunService.Heartbeat:Connect(function()
                     for _, line in pairs(d.SkeletonLines) do line.Visible = false end
                     if d.Glow then d.Glow.Enabled = false end
                 end
+            else
+                -- Если далеко, скрываем
+                d.Box.Visible = false
+                d.Name.Visible = false
+                d.HealthBar.Visible = false
+                d.HealthBarBg.Visible = false
+                for _, line in pairs(d.SkeletonLines) do line.Visible = false end
+                if d.Glow then d.Glow.Enabled = false end
             end
         end
     end
