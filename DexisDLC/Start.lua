@@ -6,8 +6,8 @@ local Modules = {
     "Modules/ESP.lua",
     "Modules/TriggerBot.lua",
     "Modules/Arrows.lua",
-    "Modules/Watermark.lua", -- Добавлен
-    "Modules/HotKeys.lua",   -- Добавлен
+    "Modules/Watermark.lua",
+    "Modules/HotKeys.lua",
     "Gui/Menu.lua"
 }
 
