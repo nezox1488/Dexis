@@ -9,25 +9,22 @@ local ESP = {
     Boxes = {},
     ShowBox = true,
     ShowHealth = true,
-    ShowSkeleton = false,
-    ShowChams = false,
     ShowGlow = false
 }
 
 local function isEnemy(player)
-    if player == LocalPlayer then return false end
-    if not player.Team then return false end
+    if player == LocalPlayer or not player.Team then return false end
     return player.Team.Name == "PACT" or player.Team.Name == "Zombies"
 end
 
 local function removeESP(player)
     if ESP.Boxes[player] then
-        local data = ESP.Boxes[player]
-        if data.Box then data.Box:Remove() end
-        if data.Name then data.Name:Remove() end
-        if data.HealthBar then data.HealthBar:Remove() end
-        if data.HealthBarBg then data.HealthBarBg:Remove() end
-        if data.Glow then data.Glow:Destroy() end
+        local d = ESP.Boxes[player]
+        if d.Box then d.Box:Remove() end
+        if d.Name then d.Name:Remove() end
+        if d.HealthBar then d.HealthBar:Remove() end
+        if d.HealthBarBg then d.HealthBarBg:Remove() end
+        if d.Glow then d.Glow:Destroy() end
         ESP.Boxes[player] = nil
     end
 end
@@ -35,63 +32,49 @@ end
 local function createESP(player)
     if player == LocalPlayer or ESP.Boxes[player] then return end
     
-    local box = Drawing.new("Square")
-    box.Color = Color3.fromRGB(255, 60, 60)
-    box.Thickness = 1
-    box.Filled = false
-    box.Visible = false
-
-    local name = Drawing.new("Text")
-    name.Color = Color3.fromRGB(255, 255, 255)
-    name.Size = 14
-    name.Center = true
-    name.Outline = true
-    name.Visible = false
-
-    local healthBar = Drawing.new("Square")
-    healthBar.Color = Color3.fromRGB(0, 255, 0)
-    healthBar.Thickness = 1
-    healthBar.Filled = true
-    healthBar.Visible = false
-
-    local healthBarBg = Drawing.new("Square")
-    healthBarBg.Color = Color3.fromRGB(0, 0, 0)
-    healthBarBg.Thickness = 1
-    healthBarBg.Filled = true
-    healthBarBg.Visible = false
-
     ESP.Boxes[player] = { 
-        Box = box, 
-        Name = name, 
-        HealthBar = healthBar,
-        HealthBarBg = healthBarBg,
+        Box = Drawing.new("Square"),
+        Name = Drawing.new("Text"),
+        HealthBar = Drawing.new("Square"),
+        HealthBarBg = Drawing.new("Square"),
         Glow = nil
     }
+    
+    local d = ESP.Boxes[player]
+    d.Box.Color = Color3.fromRGB(255, 50, 50)
+    d.Box.Thickness = 1
+    d.Box.Filled = false
+    d.Box.Visible = false
+
+    d.Name.Color = Color3.fromRGB(255, 255, 255)
+    d.Name.Size = 14
+    d.Name.Center = true
+    d.Name.Outline = true
+    d.Name.Visible = false
+
+    d.HealthBar.Color = Color3.fromRGB(0, 255, 0)
+    d.HealthBar.Filled = true
+    d.HealthBar.Visible = false
+
+    d.HealthBarBg.Color = Color3.fromRGB(0, 0, 0)
+    d.HealthBarBg.Filled = true
+    d.HealthBarBg.Visible = false
 end
 
 Players.PlayerAdded:Connect(createESP)
 Players.PlayerRemoving:Connect(removeESP)
-for _, player in ipairs(Players:GetPlayers()) do createESP(player) end
+for _, p in ipairs(Players:GetPlayers()) do createESP(p) end
 
 RunService.RenderStepped:Connect(function()
-    if not ESP.Enabled then
-        for _, drawings in pairs(ESP.Boxes) do
-            if drawings.Box then drawings.Box.Visible = false end
-            if drawings.Name then drawings.Name.Visible = false end
-            if drawings.HealthBar then drawings.HealthBar.Visible = false end
-            if drawings.HealthBarBg then drawings.HealthBarBg.Visible = false end
-            if drawings.Glow then drawings.Glow.Enabled = false end
-        end
-        return
-    end
-    
-    for player, drawings in pairs(ESP.Boxes) do
-        if not isEnemy(player) or not player.Character then
-            if drawings.Box then drawings.Box.Visible = false end
-            if drawings.Name then drawings.Name.Visible = false end
-            if drawings.HealthBar then drawings.HealthBar.Visible = false end
-            if drawings.HealthBarBg then drawings.HealthBarBg.Visible = false end
-            if drawings.Glow then drawings.Glow.Enabled = false end
+    for player, d in pairs(ESP.Boxes) do
+        if not ESP.Enabled or not isEnemy(player) or not player.Character then
+            if d.Box.Visible then
+                d.Box.Visible = false
+                d.Name.Visible = false
+                d.HealthBar.Visible = false
+                d.HealthBarBg.Visible = false
+                if d.Glow then d.Glow.Enabled = false end
+            end
             continue
         end
         
@@ -111,64 +94,52 @@ RunService.RenderStepped:Connect(function()
                     local width = height / 2
                     
                     if ESP.ShowBox then
-                        drawings.Box.Size = Vector2.new(width, height)
-                        drawings.Box.Position = Vector2.new(rootPos.X - width / 2, headPos.Y)
-                        drawings.Box.Visible = true
+                        d.Box.Size = Vector2.new(width, height)
+                        d.Box.Position = Vector2.new(rootPos.X - width / 2, headPos.Y)
+                        d.Box.Visible = true
                     else
-                        drawings.Box.Visible = false
+                        d.Box.Visible = false
                     end
                     
                     if ESP.ShowHealth then
-                        local hpPct = hum.Health / hum.MaxHealth
-                        drawings.HealthBarBg.Size = Vector2.new(3, height)
-                        drawings.HealthBarBg.Position = Vector2.new(rootPos.X - width / 2 - 6, headPos.Y)
-                        drawings.HealthBarBg.Visible = true
+                        local hp = hum.Health / hum.MaxHealth
+                        d.HealthBarBg.Size = Vector2.new(3, height)
+                        d.HealthBarBg.Position = Vector2.new(rootPos.X - width / 2 - 6, headPos.Y)
+                        d.HealthBarBg.Visible = true
                         
-                        drawings.HealthBar.Size = Vector2.new(3, height * hpPct)
-                        drawings.HealthBar.Position = Vector2.new(rootPos.X - width / 2 - 6, headPos.Y + (height * (1 - hpPct)))
-                        drawings.HealthBar.Visible = true
+                        d.HealthBar.Size = Vector2.new(3, height * hp)
+                        d.HealthBar.Position = Vector2.new(rootPos.X - width / 2 - 6, headPos.Y + (height * (1 - hp)))
+                        d.HealthBar.Visible = true
                     else
-                        drawings.HealthBar.Visible = false
-                        drawings.HealthBarBg.Visible = false
+                        d.HealthBar.Visible = false
+                        d.HealthBarBg.Visible = false
                     end
 
-                    drawings.Name.Text = player.Name .. " [" .. math.floor(dist) .. "m]"
-                    drawings.Name.Position = Vector2.new(rootPos.X, headPos.Y - 16)
-                    drawings.Name.Visible = true
+                    d.Name.Text = player.Name .. " [" .. math.floor(dist) .. "m]"
+                    d.Name.Position = Vector2.new(rootPos.X, headPos.Y - 16)
+                    d.Name.Visible = true
                     
                     if ESP.ShowGlow then
-                        if not drawings.Glow then
-                            drawings.Glow = Instance.new("Highlight")
-                            drawings.Glow.Adornee = char
-                            drawings.Glow.FillColor = Color3.fromRGB(255, 0, 0)
-                            drawings.Glow.FillTransparency = 0.5
-                            drawings.Glow.OutlineColor = Color3.fromRGB(255, 0, 0)
-                            drawings.Glow.Parent = char
+                        if not d.Glow then
+                            d.Glow = Instance.new("Highlight")
+                            d.Glow.Adornee = char
+                            d.Glow.FillColor = Color3.fromRGB(255, 0, 0)
+                            d.Glow.FillTransparency = 0.5
+                            d.Glow.OutlineColor = Color3.fromRGB(255, 0, 0)
+                            d.Glow.Parent = char
                         end
-                        drawings.Glow.Enabled = true
+                        d.Glow.Enabled = true
                     else
-                        if drawings.Glow then drawings.Glow.Enabled = false end
+                        if d.Glow then d.Glow.Enabled = false end
                     end
                 else
-                    drawings.Box.Visible = false
-                    drawings.Name.Visible = false
-                    drawings.HealthBar.Visible = false
-                    drawings.HealthBarBg.Visible = false
-                    if drawings.Glow then drawings.Glow.Enabled = false end
+                    d.Box.Visible = false
+                    d.Name.Visible = false
+                    d.HealthBar.Visible = false
+                    d.HealthBarBg.Visible = false
+                    if d.Glow then d.Glow.Enabled = false end
                 end
-            else
-                drawings.Box.Visible = false
-                drawings.Name.Visible = false
-                drawings.HealthBar.Visible = false
-                drawings.HealthBarBg.Visible = false
-                if drawings.Glow then drawings.Glow.Enabled = false end
             end
-        else
-            drawings.Box.Visible = false
-            drawings.Name.Visible = false
-            drawings.HealthBar.Visible = false
-            drawings.HealthBarBg.Visible = false
-            if drawings.Glow then drawings.Glow.Enabled = false end
         end
     end
 end)
