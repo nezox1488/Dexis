@@ -9,6 +9,7 @@ local ESP = {
     Boxes = {},
     ShowBox = true,
     ShowHealth = true,
+    ShowSkeleton = false,
     ShowGlow = false
 }
 
@@ -25,6 +26,10 @@ local function removeESP(player)
         if d.HealthBar then d.HealthBar:Remove() end
         if d.HealthBarBg then d.HealthBarBg:Remove() end
         if d.Glow then d.Glow:Destroy() end
+        -- Удаляем линии скелета
+        if d.SkeletonLines then
+            for _, line in pairs(d.SkeletonLines) do line:Remove() end
+        end
         ESP.Boxes[player] = nil
     end
 end
@@ -32,11 +37,22 @@ end
 local function createESP(player)
     if player == LocalPlayer or ESP.Boxes[player] then return end
     
+    -- Создаем линии для скелета (8 линий)
+    local skeletonLines = {}
+    for i = 1, 8 do
+        local line = Drawing.new("Line")
+        line.Color = Color3.fromRGB(255, 255, 255)
+        line.Thickness = 1
+        line.Visible = false
+        table.insert(skeletonLines, line)
+    end
+
     ESP.Boxes[player] = { 
         Box = Drawing.new("Square"),
         Name = Drawing.new("Text"),
         HealthBar = Drawing.new("Square"),
         HealthBarBg = Drawing.new("Square"),
+        SkeletonLines = skeletonLines,
         Glow = nil
     }
     
@@ -67,14 +83,14 @@ for _, p in ipairs(Players:GetPlayers()) do createESP(p) end
 
 RunService.RenderStepped:Connect(function()
     for player, d in pairs(ESP.Boxes) do
+        -- Если модуль выключен или это не враг — скрываем ВСЁ
         if not ESP.Enabled or not isEnemy(player) or not player.Character then
-            if d.Box.Visible then
-                d.Box.Visible = false
-                d.Name.Visible = false
-                d.HealthBar.Visible = false
-                d.HealthBarBg.Visible = false
-                if d.Glow then d.Glow.Enabled = false end
-            end
+            d.Box.Visible = false
+            d.Name.Visible = false
+            d.HealthBar.Visible = false
+            d.HealthBarBg.Visible = false
+            for _, line in pairs(d.SkeletonLines) do line.Visible = false end
+            if d.Glow then d.Glow.Enabled = false end
             continue
         end
         
@@ -118,6 +134,45 @@ RunService.RenderStepped:Connect(function()
                     d.Name.Text = player.Name .. " [" .. math.floor(dist) .. "m]"
                     d.Name.Position = Vector2.new(rootPos.X, headPos.Y - 16)
                     d.Name.Visible = true
+
+                    -- СКЕЛЕТ
+                    if ESP.ShowSkeleton then
+                        local function getScreenPos(partName)
+                            local part = char:FindFirstChild(partName)
+                            if part then
+                                local pos, onScr = Camera:WorldToViewportPoint(part.Position)
+                                if onScr then return Vector2.new(pos.X, pos.Y) end
+                            end
+                            return nil
+                        end
+
+                        local hPos = getScreenPos("Head")
+                        local tPos = getScreenPos("Torso") or getScreenPos("UpperTorso")
+                        local llPos = getScreenPos("Left Leg") or getScreenPos("LeftUpperLeg")
+                        local rlPos = getScreenPos("Right Leg") or getScreenPos("RightUpperLeg")
+                        local laPos = getScreenPos("Left Arm") or getScreenPos("LeftUpperArm")
+                        local raPos = getScreenPos("Right Arm") or getScreenPos("RightUpperArm")
+
+                        local lines = d.SkeletonLines
+                        -- Сбрасываем видимость
+                        for _, l in pairs(lines) do l.Visible = false end
+
+                        if hPos and tPos then
+                            lines[1].From = hPos; lines[1].To = tPos; lines[1].Visible = true -- Голова к торсу
+                            if llPos and rlPos then
+                                lines[2].From = tPos; lines[2].To = llPos; lines[2].Visible = true -- Торс к левой ноге
+                                lines[3].From = tPos; lines[3].To = rlPos; lines[3].Visible = true -- Торс к правой ноге
+                                lines[4].From = llPos; lines[4].To = rlPos; lines[4].Visible = true -- Ноги между собой
+                            end
+                            if laPos and raPos then
+                                lines[5].From = tPos; lines[5].To = laPos; lines[5].Visible = true -- Торс к левой руке
+                                lines[6].From = tPos; lines[6].To = raPos; lines[6].Visible = true -- Торс к правой руке
+                                lines[7].From = laPos; lines[7].To = raPos; lines[7].Visible = true -- Руки между собой
+                            end
+                        end
+                    else
+                        for _, line in pairs(d.SkeletonLines) do line.Visible = false end
+                    end
                     
                     if ESP.ShowGlow then
                         if not d.Glow then
@@ -133,12 +188,22 @@ RunService.RenderStepped:Connect(function()
                         if d.Glow then d.Glow.Enabled = false end
                     end
                 else
+                    -- Если не на экране, скрываем всё
                     d.Box.Visible = false
                     d.Name.Visible = false
                     d.HealthBar.Visible = false
                     d.HealthBarBg.Visible = false
+                    for _, line in pairs(d.SkeletonLines) do line.Visible = false end
                     if d.Glow then d.Glow.Enabled = false end
                 end
+            else
+                -- Если слишком далеко, скрываем всё
+                d.Box.Visible = false
+                d.Name.Visible = false
+                d.HealthBar.Visible = false
+                d.HealthBarBg.Visible = false
+                for _, line in pairs(d.SkeletonLines) do line.Visible = false end
+                if d.Glow then d.Glow.Enabled = false end
             end
         end
     end
