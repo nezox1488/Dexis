@@ -6,7 +6,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local TriggerBot = {
     Enabled = false,
-    Delay = 700,
+    Delay = 200, -- Уменьшил задержку по умолчанию для скорости
     WallCheck = true
 }
 
@@ -46,9 +46,9 @@ RunService.RenderStepped:Connect(function()
             
             lastShot = tick()
             isShooting = true
-            task.spawn(function()
-                pcall(function() mouse1click() end)
-                task.wait(0.05)
+            -- Моментальный выстрел без task.spawn
+            pcall(function() mouse1click() end)
+            task.delay(0.03, function()
                 pcall(function() mouse1release() end)
                 isShooting = false
             end)
