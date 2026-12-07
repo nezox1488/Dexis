@@ -5,7 +5,7 @@ local Modules = {
     "Modules/Aimbot.lua",
     "Modules/ESP.lua",
     "Modules/TriggerBot.lua",
-    "Modules/Arrows.lua", -- Добавлен Arrows
+    "Modules/Arrows.lua",
     "Gui/Menu.lua"
 }
 
