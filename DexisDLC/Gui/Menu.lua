@@ -12,6 +12,8 @@ local Arrows = loadstring(game:HttpGet("https://raw.githubusercontent.com/nezox1
 local Watermark = loadstring(game:HttpGet("https://raw.githubusercontent.com/nezox1488/Dexis/main/DexisDLC/Modules/Watermark.lua"))()
 local HotKeys = loadstring(game:HttpGet("https://raw.githubusercontent.com/nezox1488/Dexis/main/DexisDLC/Modules/HotKeys.lua"))()
 
+HotKeys.Modules = { Aimbot = Aimbot, TriggerBot = TriggerBot, ESP = ESP, Arrows = Arrows, Watermark = Watermark, HotKeys = HotKeys }
+
 local Menu = {}
 local IsMenuOpen = false
 local Unloaded = false
@@ -36,8 +38,31 @@ MainFrame.AnchorPoint = Vector2.new(0.5, 0.5)
 MainFrame.BackgroundColor3 = BG
 MainFrame.BorderSizePixel = 0
 MainFrame.Visible = false
+MainFrame.BackgroundTransparency = 1
 MainFrame.Parent = ScreenGui
 Renderer.Corner(MainFrame, 8)
+
+-- Анимация открытия
+local function AnimateOpen()
+    MainFrame.Visible = true
+    MainFrame.Size = UDim2.new(0, 0, 0, 0)
+    MainFrame.BackgroundTransparency = 1
+    TweenService:Create(MainFrame, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+        Size = UDim2.new(0, 850, 0, 550),
+        BackgroundTransparency = 0
+    }):Play()
+end
+
+local function AnimateClose()
+    local tween = TweenService:Create(MainFrame, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+        Size = UDim2.new(0, 0, 0, 0),
+        BackgroundTransparency = 1
+    })
+    tween:Play()
+    tween.Completed:Connect(function()
+        MainFrame.Visible = false
+    end)
+end
 
 local Sidebar = Instance.new("Frame", MainFrame)
 Sidebar.Size = UDim2.new(0, 200, 1, 0)
@@ -164,7 +189,6 @@ local function CreateSlider(parent, label, min, max, current, callback)
     end)
 end
 
--- Функция для назначения бинда
 local function CreateBindButton(parent, featureName)
     local frame = Instance.new("Frame", parent)
     frame.Size = UDim2.new(1, -20, 0, 36)
@@ -175,17 +199,17 @@ local function CreateBindButton(parent, featureName)
     text.Size = UDim2.new(1, -60, 1, 0)
     text.Position = UDim2.new(0, 10, 0, 0)
     text.BackgroundTransparency = 1
-    text.Text = "Assign Keybind"
+    text.Text = "Keybind"
     text.TextColor3 = TEXT
     text.Font = Enum.Font.Gotham
     text.TextSize = 13
     text.TextXAlignment = Enum.TextXAlignment.Left
 
     local keyLabel = Instance.new("TextLabel", frame)
-    keyLabel.Size = UDim2.new(0, 30, 0, 20)
-    keyLabel.Position = UDim2.new(1, -40, 0.5, -10)
-    keyLabel.BackgroundColor3 = Color3.fromRGB(50, 50, 55)
-    keyLabel.Text = HotKeys.Bindings[featureName] or "None"
+    keyLabel.Size = UDim2.new(0, 40, 0, 20)
+    keyLabel.Position = UDim2.new(1, -50, 0.5, -10)
+    keyLabel.BackgroundColor3 = HotKeys.Bindings[featureName] and ACCENT or Color3.fromRGB(50, 50, 55)
+    keyLabel.Text = HotKeys.Bindings[featureName] and HotKeys.Bindings[featureName].Name or "None"
     keyLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
     keyLabel.Font = Enum.Font.GothamBold
     keyLabel.TextSize = 11
@@ -208,21 +232,21 @@ local function CreateBindButton(parent, featureName)
             if gameProcessed then return end
             if input.UserInputType == Enum.UserInputType.Keyboard then
                 if input.KeyCode == Enum.KeyCode.Escape then
-                    keyLabel.Text = HotKeys.Bindings[featureName] or "None"
-                    keyLabel.BackgroundColor3 = Color3.fromRGB(50, 50, 55)
+                    keyLabel.Text = HotKeys.Bindings[featureName] and HotKeys.Bindings[featureName].Name or "None"
+                    keyLabel.BackgroundColor3 = HotKeys.Bindings[featureName] and ACCENT or Color3.fromRGB(50, 50, 55)
                     listening = false
                     conn:Disconnect()
                     return
                 end
                 
-                local keyName = input.KeyCode.Name:sub(1,1) -- Берем первую букву для компактности
-                HotKeys.Bindings[featureName] = keyName
-                keyLabel.Text = keyName
+                -- Сохраняем ПОЛНОЕ имя клавиши (KeyCode)
+                HotKeys.Bindings[featureName] = input.KeyCode
+                keyLabel.Text = input.KeyCode.Name
                 keyLabel.BackgroundColor3 = ACCENT
                 listening = false
                 conn:Disconnect()
                 HotKeys.Update()
-                Helpers.ShowNotification("Bind set: " .. featureName .. " -> " .. keyName, true)
+                Helpers.ShowNotification("Bind set: " .. featureName .. " -> " .. input.KeyCode.Name, true)
             end
         end)
     end)
@@ -237,8 +261,6 @@ local Categories = {
 local ActiveCategory = nil
 local CategoryContents = {}
 local SidebarButtons = {}
-local FeatureButtons = {}
-local BindListeners = {}
 
 local function BuildCategory(catName)
     if CategoryContents[catName] then
@@ -269,9 +291,7 @@ local function BuildCategory(catName)
     for _, c in ipairs(Categories) do if c.Name == catName then catData = c break end end
 
     for _, modName in ipairs(catData.Modules) do
-        local mod = nil
-        if modName == "Aimbot" then mod = Aimbot elseif modName == "TriggerBot" then mod = TriggerBot elseif modName == "ESP" then mod = ESP elseif modName == "Arrows" then mod = Arrows elseif modName == "Watermark" then mod = Watermark elseif modName == "HotKeys" then mod = HotKeys end
-
+        local mod = HotKeys.Modules[modName]
         if mod then
             local header = Instance.new("TextLabel", scroll)
             header.Size = UDim2.new(1, -20, 0, 25)
@@ -282,7 +302,7 @@ local function BuildCategory(catName)
             header.TextSize = 14
             header.TextXAlignment = Enum.TextXAlignment.Left
 
-            CreateCheckbox(scroll, "Enabled", mod.Enabled, function(v) mod.Enabled = v end)
+            CreateCheckbox(scroll, "Enabled", mod.Enabled, function(v) mod.Enabled = v; HotKeys.Update() end)
             CreateBindButton(scroll, modName)
 
             if modName == "Aimbot" then
@@ -292,7 +312,7 @@ local function BuildCategory(catName)
                 CreateSlider(scroll, "Smoothness", 10, 100, mod.Smoothness * 100, function(v) mod.Smoothness = v / 100 end)
             elseif modName == "TriggerBot" then
                 CreateCheckbox(scroll, "Wall Check", mod.WallCheck, function(v) mod.WallCheck = v end)
-                CreateSlider(scroll, "Delay (ms)", 100, 2000, mod.Delay, function(v) mod.Delay = v end)
+                CreateSlider(scroll, "Delay (ms)", 50, 1000, mod.Delay, function(v) mod.Delay = v end)
             elseif modName == "ESP" then
                 CreateCheckbox(scroll, "Show Box", mod.ShowBox, function(v) mod.ShowBox = v end)
                 CreateCheckbox(scroll, "Health Bar", mod.ShowHealth, function(v) mod.ShowHealth = v end)
@@ -352,32 +372,31 @@ local function SetMenu(open)
     IsMenuOpen = open
     Helpers.PlayToggleSound(open)
     if open then
-        MainFrame.Visible = true
+        AnimateOpen()
         Renderer.SetBlur(15)
     else
+        AnimateClose()
         Renderer.SetBlur(0)
-        MainFrame.Visible = false
     end
 end
 
--- Обработка нажатия клавиш (бинды)
+-- Обработка нажатия клавиш (сравнение по Enum.KeyCode)
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
     if Unloaded then return end
     if input.UserInputType ~= Enum.UserInputType.Keyboard or gameProcessed then return end
     
-    -- Открытие меню
     if input.KeyCode == Enum.KeyCode.RightShift or input.KeyCode == Enum.KeyCode.Insert then
         SetMenu(not IsMenuOpen)
     end
     
     -- Проверка биндов
-    local keyName = input.KeyCode.Name:sub(1,1)
     for featureName, boundKey in pairs(HotKeys.Bindings) do
-        if boundKey == keyName then
-            local mod = featureName == "Aimbot" and Aimbot or (featureName == "TriggerBot" and TriggerBot or (featureName == "ESP" and ESP or (featureName == "Arrows" and Arrows or (featureName == "Watermark" and Watermark or (featureName == "HotKeys" and HotKeys or nil)))))
+        if input.KeyCode == boundKey then
+            local mod = HotKeys.Modules[featureName]
             if mod then
                 mod.Enabled = not mod.Enabled
                 Helpers.ShowNotification(featureName .. ": " .. (mod.Enabled and "ON" or "OFF"), mod.Enabled)
+                HotKeys.Update()
             end
         end
     end
