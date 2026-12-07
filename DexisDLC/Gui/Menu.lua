@@ -9,12 +9,13 @@ local Aimbot = loadstring(game:HttpGet("https://raw.githubusercontent.com/nezox1
 local ESP = loadstring(game:HttpGet("https://raw.githubusercontent.com/nezox1488/Dexis/main/DexisDLC/Modules/ESP.lua"))()
 local TriggerBot = loadstring(game:HttpGet("https://raw.githubusercontent.com/nezox1488/Dexis/main/DexisDLC/Modules/TriggerBot.lua"))()
 local Arrows = loadstring(game:HttpGet("https://raw.githubusercontent.com/nezox1488/Dexis/main/DexisDLC/Modules/Arrows.lua"))()
+local Watermark = loadstring(game:HttpGet("https://raw.githubusercontent.com/nezox1488/Dexis/main/DexisDLC/Modules/Watermark.lua"))()
+local HotKeys = loadstring(game:HttpGet("https://raw.githubusercontent.com/nezox1488/Dexis/main/DexisDLC/Modules/HotKeys.lua"))()
 
 local Menu = {}
 local IsMenuOpen = false
 local Unloaded = false
 
--- Палитра Dota 2
 local ACCENT = Color3.fromRGB(200, 40, 40)
 local ACCENT_LIGHT = Color3.fromRGB(230, 60, 60)
 local BG = Color3.fromRGB(20, 20, 22)
@@ -60,7 +61,6 @@ ContentFrame.Size = UDim2.new(1, -200, 1, 0)
 ContentFrame.Position = UDim2.new(0, 200, 0, 0)
 ContentFrame.BackgroundTransparency = 1
 
--- Компоненты
 local function CreateCheckbox(parent, label, current, callback)
     local frame = Instance.new("Frame", parent)
     frame.Size = UDim2.new(1, -20, 0, 36)
@@ -164,16 +164,17 @@ local function CreateSlider(parent, label, min, max, current, callback)
     end)
 end
 
--- Категории
 local Categories = {
     { Name = "Combat", Modules = {"Aimbot", "TriggerBot"} },
-    { Name = "Visuals", Modules = {"ESP", "Arrows"} },
+    { Name = "Visuals", Modules = {"ESP", "Arrows", "Watermark", "HotKeys"} },
     { Name = "Misc", Modules = {"Unload"} }
 }
 
 local ActiveCategory = nil
 local CategoryContents = {}
 local SidebarButtons = {}
+local FeatureButtons = {}
+local BindListeners = {}
 
 local function BuildCategory(catName)
     if CategoryContents[catName] then
@@ -245,6 +246,7 @@ local function BuildCategory(catName)
             CreateCheckbox(scroll, "Enabled", ESP.Enabled, function(v) ESP.Enabled = v end)
             CreateCheckbox(scroll, "Show Box", ESP.ShowBox, function(v) ESP.ShowBox = v end)
             CreateCheckbox(scroll, "Health Bar", ESP.ShowHealth, function(v) ESP.ShowHealth = v end)
+            CreateCheckbox(scroll, "Skeleton", ESP.ShowSkeleton, function(v) ESP.ShowSkeleton = v end)
             CreateCheckbox(scroll, "Glow", ESP.ShowGlow, function(v) ESP.ShowGlow = v end)
             CreateSlider(scroll, "Max Distance", 100, 2000, ESP.MaxDistance, function(v) ESP.MaxDistance = v end)
         elseif modName == "Arrows" then
@@ -262,6 +264,30 @@ local function BuildCategory(catName)
             CreateSlider(scroll, "Size", 8, 64, Arrows.Size, function(v) Arrows.Size = v end)
             CreateSlider(scroll, "Max Dist", 100, 5000, Arrows.MaxDist, function(v) Arrows.MaxDist = v end)
             CreateSlider(scroll, "Anim Speed", 1, 8, Arrows.AnimSpeed, function(v) Arrows.AnimSpeed = v end)
+        elseif modName == "Watermark" then
+            local header = Instance.new("TextLabel", scroll)
+            header.Size = UDim2.new(1, -20, 0, 25)
+            header.BackgroundTransparency = 1
+            header.Text = "Watermark Settings"
+            header.TextColor3 = ACCENT_LIGHT
+            header.Font = Enum.Font.GothamBold
+            header.TextSize = 14
+            header.TextXAlignment = Enum.TextXAlignment.Left
+
+            CreateCheckbox(scroll, "Enabled", Watermark.Enabled, function(v) Watermark.Enabled = v end)
+            CreateCheckbox(scroll, "Show FPS", Watermark.ShowFPS, function(v) Watermark.ShowFPS = v end)
+            CreateCheckbox(scroll, "Show Ping", Watermark.ShowPing, function(v) Watermark.ShowPing = v end)
+        elseif modName == "HotKeys" then
+            local header = Instance.new("TextLabel", scroll)
+            header.Size = UDim2.new(1, -20, 0, 25)
+            header.BackgroundTransparency = 1
+            header.Text = "HotKeys Settings"
+            header.TextColor3 = ACCENT_LIGHT
+            header.Font = Enum.Font.GothamBold
+            header.TextSize = 14
+            header.TextXAlignment = Enum.TextXAlignment.Left
+
+            CreateCheckbox(scroll, "Enabled", HotKeys.Enabled, function(v) HotKeys.Enabled = v end)
         elseif modName == "Unload" then
             local btn = Instance.new("TextButton", scroll)
             btn.Size = UDim2.new(1, -20, 0, 40)
@@ -301,6 +327,17 @@ end
 BuildCategory("Combat")
 SidebarButtons[1].TextColor3 = Color3.fromRGB(255, 255, 255)
 SidebarButtons[1].BackgroundTransparency = 0.8
+
+-- Обработка колесика мыши (Middle Click) для биндов
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed or not IsMenuOpen then return end
+    if input.UserInputType == Enum.UserInputType.MouseButton3 then
+        local mouse = UserInputService:GetMouseLocation()
+        -- Ищем, на какую кнопку нажали (можно добавить проверку по координатам)
+        -- В данной версии меню бинды назначаются через специальное окошко, 
+        -- но для простоты мы добавим кнопку "Назначить бинд" в настройках каждого модуля.
+    end
+end)
 
 local function SetMenu(open)
     IsMenuOpen = open
