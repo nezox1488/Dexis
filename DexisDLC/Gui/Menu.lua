@@ -164,6 +164,70 @@ local function CreateSlider(parent, label, min, max, current, callback)
     end)
 end
 
+-- Функция для назначения бинда
+local function CreateBindButton(parent, featureName)
+    local frame = Instance.new("Frame", parent)
+    frame.Size = UDim2.new(1, -20, 0, 36)
+    frame.BackgroundColor3 = ROW
+    Renderer.Corner(frame, 4)
+
+    local text = Instance.new("TextLabel", frame)
+    text.Size = UDim2.new(1, -60, 1, 0)
+    text.Position = UDim2.new(0, 10, 0, 0)
+    text.BackgroundTransparency = 1
+    text.Text = "Assign Keybind"
+    text.TextColor3 = TEXT
+    text.Font = Enum.Font.Gotham
+    text.TextSize = 13
+    text.TextXAlignment = Enum.TextXAlignment.Left
+
+    local keyLabel = Instance.new("TextLabel", frame)
+    keyLabel.Size = UDim2.new(0, 30, 0, 20)
+    keyLabel.Position = UDim2.new(1, -40, 0.5, -10)
+    keyLabel.BackgroundColor3 = Color3.fromRGB(50, 50, 55)
+    keyLabel.Text = HotKeys.Bindings[featureName] or "None"
+    keyLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+    keyLabel.Font = Enum.Font.GothamBold
+    keyLabel.TextSize = 11
+    Renderer.Corner(keyLabel, 4)
+
+    local btn = Instance.new("TextButton", frame)
+    btn.Size = UDim2.new(1, 0, 1, 0)
+    btn.BackgroundTransparency = 1
+    btn.Text = ""
+
+    local listening = false
+    btn.MouseButton1Click:Connect(function()
+        if listening then return end
+        listening = true
+        keyLabel.Text = "..."
+        keyLabel.BackgroundColor3 = ACCENT
+        
+        local conn
+        conn = UserInputService.InputBegan:Connect(function(input, gameProcessed)
+            if gameProcessed then return end
+            if input.UserInputType == Enum.UserInputType.Keyboard then
+                if input.KeyCode == Enum.KeyCode.Escape then
+                    keyLabel.Text = HotKeys.Bindings[featureName] or "None"
+                    keyLabel.BackgroundColor3 = Color3.fromRGB(50, 50, 55)
+                    listening = false
+                    conn:Disconnect()
+                    return
+                end
+                
+                local keyName = input.KeyCode.Name:sub(1,1) -- Берем первую букву для компактности
+                HotKeys.Bindings[featureName] = keyName
+                keyLabel.Text = keyName
+                keyLabel.BackgroundColor3 = ACCENT
+                listening = false
+                conn:Disconnect()
+                HotKeys.Update()
+                Helpers.ShowNotification("Bind set: " .. featureName .. " -> " .. keyName, true)
+            end
+        end)
+    end)
+end
+
 local Categories = {
     { Name = "Combat", Modules = {"Aimbot", "TriggerBot"} },
     { Name = "Visuals", Modules = {"ESP", "Arrows", "Watermark", "HotKeys"} },
@@ -205,89 +269,45 @@ local function BuildCategory(catName)
     for _, c in ipairs(Categories) do if c.Name == catName then catData = c break end end
 
     for _, modName in ipairs(catData.Modules) do
-        if modName == "Aimbot" then
+        local mod = nil
+        if modName == "Aimbot" then mod = Aimbot elseif modName == "TriggerBot" then mod = TriggerBot elseif modName == "ESP" then mod = ESP elseif modName == "Arrows" then mod = Arrows elseif modName == "Watermark" then mod = Watermark elseif modName == "HotKeys" then mod = HotKeys end
+
+        if mod then
             local header = Instance.new("TextLabel", scroll)
             header.Size = UDim2.new(1, -20, 0, 25)
             header.BackgroundTransparency = 1
-            header.Text = "Aimbot Settings"
+            header.Text = modName .. " Settings"
             header.TextColor3 = ACCENT_LIGHT
             header.Font = Enum.Font.GothamBold
             header.TextSize = 14
             header.TextXAlignment = Enum.TextXAlignment.Left
 
-            CreateCheckbox(scroll, "Enabled", Aimbot.Enabled, function(v) Aimbot.Enabled = v end)
-            CreateCheckbox(scroll, "Wall Check", Aimbot.WallCheck, function(v) Aimbot.WallCheck = v end)
-            CreateSlider(scroll, "FOV", 50, 800, Aimbot.FOV, function(v) Aimbot.FOV = v end)
-            CreateSlider(scroll, "Distance", 100, 2000, Aimbot.MaxDistance, function(v) Aimbot.MaxDistance = v end)
-            CreateSlider(scroll, "Smoothness", 10, 100, Aimbot.Smoothness * 100, function(v) Aimbot.Smoothness = v / 100 end)
-        elseif modName == "TriggerBot" then
-            local header = Instance.new("TextLabel", scroll)
-            header.Size = UDim2.new(1, -20, 0, 25)
-            header.BackgroundTransparency = 1
-            header.Text = "TriggerBot Settings"
-            header.TextColor3 = ACCENT_LIGHT
-            header.Font = Enum.Font.GothamBold
-            header.TextSize = 14
-            header.TextXAlignment = Enum.TextXAlignment.Left
+            CreateCheckbox(scroll, "Enabled", mod.Enabled, function(v) mod.Enabled = v end)
+            CreateBindButton(scroll, modName)
 
-            CreateCheckbox(scroll, "Enabled", TriggerBot.Enabled, function(v) TriggerBot.Enabled = v end)
-            CreateCheckbox(scroll, "Wall Check", TriggerBot.WallCheck, function(v) TriggerBot.WallCheck = v end)
-            CreateSlider(scroll, "Delay (ms)", 100, 2000, TriggerBot.Delay, function(v) TriggerBot.Delay = v end)
-        elseif modName == "ESP" then
-            local header = Instance.new("TextLabel", scroll)
-            header.Size = UDim2.new(1, -20, 0, 25)
-            header.BackgroundTransparency = 1
-            header.Text = "ESP Settings"
-            header.TextColor3 = ACCENT_LIGHT
-            header.Font = Enum.Font.GothamBold
-            header.TextSize = 14
-            header.TextXAlignment = Enum.TextXAlignment.Left
-
-            CreateCheckbox(scroll, "Enabled", ESP.Enabled, function(v) ESP.Enabled = v end)
-            CreateCheckbox(scroll, "Show Box", ESP.ShowBox, function(v) ESP.ShowBox = v end)
-            CreateCheckbox(scroll, "Health Bar", ESP.ShowHealth, function(v) ESP.ShowHealth = v end)
-            CreateCheckbox(scroll, "Skeleton", ESP.ShowSkeleton, function(v) ESP.ShowSkeleton = v end)
-            CreateCheckbox(scroll, "Glow", ESP.ShowGlow, function(v) ESP.ShowGlow = v end)
-            CreateSlider(scroll, "Max Distance", 100, 2000, ESP.MaxDistance, function(v) ESP.MaxDistance = v end)
-        elseif modName == "Arrows" then
-            local header = Instance.new("TextLabel", scroll)
-            header.Size = UDim2.new(1, -20, 0, 25)
-            header.BackgroundTransparency = 1
-            header.Text = "Arrows Settings"
-            header.TextColor3 = ACCENT_LIGHT
-            header.Font = Enum.Font.GothamBold
-            header.TextSize = 14
-            header.TextXAlignment = Enum.TextXAlignment.Left
-
-            CreateCheckbox(scroll, "Enabled", Arrows.Enabled, function(v) Arrows.Enabled = v end)
-            CreateSlider(scroll, "Radius", 40, 300, Arrows.Radius, function(v) Arrows.Radius = v end)
-            CreateSlider(scroll, "Size", 8, 64, Arrows.Size, function(v) Arrows.Size = v end)
-            CreateSlider(scroll, "Max Dist", 100, 5000, Arrows.MaxDist, function(v) Arrows.MaxDist = v end)
-            CreateSlider(scroll, "Anim Speed", 1, 8, Arrows.AnimSpeed, function(v) Arrows.AnimSpeed = v end)
-        elseif modName == "Watermark" then
-            local header = Instance.new("TextLabel", scroll)
-            header.Size = UDim2.new(1, -20, 0, 25)
-            header.BackgroundTransparency = 1
-            header.Text = "Watermark Settings"
-            header.TextColor3 = ACCENT_LIGHT
-            header.Font = Enum.Font.GothamBold
-            header.TextSize = 14
-            header.TextXAlignment = Enum.TextXAlignment.Left
-
-            CreateCheckbox(scroll, "Enabled", Watermark.Enabled, function(v) Watermark.Enabled = v end)
-            CreateCheckbox(scroll, "Show FPS", Watermark.ShowFPS, function(v) Watermark.ShowFPS = v end)
-            CreateCheckbox(scroll, "Show Ping", Watermark.ShowPing, function(v) Watermark.ShowPing = v end)
-        elseif modName == "HotKeys" then
-            local header = Instance.new("TextLabel", scroll)
-            header.Size = UDim2.new(1, -20, 0, 25)
-            header.BackgroundTransparency = 1
-            header.Text = "HotKeys Settings"
-            header.TextColor3 = ACCENT_LIGHT
-            header.Font = Enum.Font.GothamBold
-            header.TextSize = 14
-            header.TextXAlignment = Enum.TextXAlignment.Left
-
-            CreateCheckbox(scroll, "Enabled", HotKeys.Enabled, function(v) HotKeys.Enabled = v end)
+            if modName == "Aimbot" then
+                CreateCheckbox(scroll, "Wall Check", mod.WallCheck, function(v) mod.WallCheck = v end)
+                CreateSlider(scroll, "FOV", 50, 800, mod.FOV, function(v) mod.FOV = v end)
+                CreateSlider(scroll, "Distance", 100, 2000, mod.MaxDistance, function(v) mod.MaxDistance = v end)
+                CreateSlider(scroll, "Smoothness", 10, 100, mod.Smoothness * 100, function(v) mod.Smoothness = v / 100 end)
+            elseif modName == "TriggerBot" then
+                CreateCheckbox(scroll, "Wall Check", mod.WallCheck, function(v) mod.WallCheck = v end)
+                CreateSlider(scroll, "Delay (ms)", 100, 2000, mod.Delay, function(v) mod.Delay = v end)
+            elseif modName == "ESP" then
+                CreateCheckbox(scroll, "Show Box", mod.ShowBox, function(v) mod.ShowBox = v end)
+                CreateCheckbox(scroll, "Health Bar", mod.ShowHealth, function(v) mod.ShowHealth = v end)
+                CreateCheckbox(scroll, "Skeleton", mod.ShowSkeleton, function(v) mod.ShowSkeleton = v end)
+                CreateCheckbox(scroll, "Glow", mod.ShowGlow, function(v) mod.ShowGlow = v end)
+                CreateSlider(scroll, "Max Distance", 100, 2000, mod.MaxDistance, function(v) mod.MaxDistance = v end)
+            elseif modName == "Arrows" then
+                CreateSlider(scroll, "Radius", 40, 300, mod.Radius, function(v) mod.Radius = v end)
+                CreateSlider(scroll, "Size", 8, 64, mod.Size, function(v) mod.Size = v end)
+                CreateSlider(scroll, "Max Dist", 100, 5000, mod.MaxDist, function(v) mod.MaxDist = v end)
+                CreateSlider(scroll, "Anim Speed", 1, 8, mod.AnimSpeed, function(v) mod.AnimSpeed = v end)
+            elseif modName == "Watermark" then
+                CreateCheckbox(scroll, "Show FPS", mod.ShowFPS, function(v) mod.ShowFPS = v end)
+                CreateCheckbox(scroll, "Show Ping", mod.ShowPing, function(v) mod.ShowPing = v end)
+            end
         elseif modName == "Unload" then
             local btn = Instance.new("TextButton", scroll)
             btn.Size = UDim2.new(1, -20, 0, 40)
@@ -328,17 +348,6 @@ BuildCategory("Combat")
 SidebarButtons[1].TextColor3 = Color3.fromRGB(255, 255, 255)
 SidebarButtons[1].BackgroundTransparency = 0.8
 
--- Обработка колесика мыши (Middle Click) для биндов
-UserInputService.InputBegan:Connect(function(input, gameProcessed)
-    if gameProcessed or not IsMenuOpen then return end
-    if input.UserInputType == Enum.UserInputType.MouseButton3 then
-        local mouse = UserInputService:GetMouseLocation()
-        -- Ищем, на какую кнопку нажали (можно добавить проверку по координатам)
-        -- В данной версии меню бинды назначаются через специальное окошко, 
-        -- но для простоты мы добавим кнопку "Назначить бинд" в настройках каждого модуля.
-    end
-end)
-
 local function SetMenu(open)
     IsMenuOpen = open
     Helpers.PlayToggleSound(open)
@@ -351,11 +360,25 @@ local function SetMenu(open)
     end
 end
 
+-- Обработка нажатия клавиш (бинды)
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
     if Unloaded then return end
-    if input.UserInputType == Enum.UserInputType.Keyboard and not gameProcessed then
-        if input.KeyCode == Enum.KeyCode.RightShift or input.KeyCode == Enum.KeyCode.Insert then
-            SetMenu(not IsMenuOpen)
+    if input.UserInputType ~= Enum.UserInputType.Keyboard or gameProcessed then return end
+    
+    -- Открытие меню
+    if input.KeyCode == Enum.KeyCode.RightShift or input.KeyCode == Enum.KeyCode.Insert then
+        SetMenu(not IsMenuOpen)
+    end
+    
+    -- Проверка биндов
+    local keyName = input.KeyCode.Name:sub(1,1)
+    for featureName, boundKey in pairs(HotKeys.Bindings) do
+        if boundKey == keyName then
+            local mod = featureName == "Aimbot" and Aimbot or (featureName == "TriggerBot" and TriggerBot or (featureName == "ESP" and ESP or (featureName == "Arrows" and Arrows or (featureName == "Watermark" and Watermark or (featureName == "HotKeys" and HotKeys or nil)))))
+            if mod then
+                mod.Enabled = not mod.Enabled
+                Helpers.ShowNotification(featureName .. ": " .. (mod.Enabled and "ON" or "OFF"), mod.Enabled)
+            end
         end
     end
 end)
